@@ -9,7 +9,7 @@
 #   bash scripts/gh200_rerun_queue.sh --test-only            # sbatch --test-only (start estimate)
 #   nohup setsid bash scripts/gh200_rerun_queue.sh >> scripts/logs/gh200/queue.log 2>&1 &
 #   bash scripts/gh200_rerun_queue.sh --release <key> "<reason>"   # rerun one crashed task
-# Env: GH200_TIERS (default "1 2 3 4 5 6 7 C"), GH200_GPUS (4), GH200_TIME (1:55:00).
+# Env: GH200_TIERS (default "X 1 2 3 4 5 6 7 C"), GH200_GPUS (4), GH200_TIME (1:55:00).
 # The body is one function, read in full before it runs, so editing this file cannot break a
 # running copy.
 main() {
@@ -47,7 +47,7 @@ main() {
       log "released $key (logged in RERUN_LOG.md)"; return ;;
   esac
 
-  log "queue start: tiers ${GH200_TIERS:-1 2 3 4 5 6 7 C}, ${GPUS} GPUs x ${TIME} on ${PART}"
+  log "queue start: tiers ${GH200_TIERS:-X 1 2 3 4 5 6 7 C}, ${GPUS} GPUs x ${TIME} on ${PART}"
   local current=""
   while :; do
     local pending=0 key est out cmd

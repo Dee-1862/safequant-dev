@@ -7,7 +7,7 @@
 # the task writes; a task whose OUTPUT exists is never started. Settings are the paper runs'
 # (seed 42, n_eval 200, n_reasoning 100, n_calib 200, n_boot 2000, same prompts); every
 # output carries --tag gh200 and every script refuses to overwrite.
-# Tiers (GH200_TIERS, default "1 2 3 4 5 6 7 C"): 1 Table 2 screen, 2 Table 3, 3 Table 4,
+# Tiers (GH200_TIERS, default "X 1 2 3 4 5 6 7 C"): X one-off jobs run first, 1 Table 2 screen, 2 Table 3, 3 Table 4,
 # 4 direction interventions, 5 Table 1 geometry, 6 perplexity, 7 Phi-3 AQLM-2 restoration,
 # C controls/leakage cells of the paper (cheap probe-only), 8 LR-QAT (training; ~5 h per run,
 # does not fit a 2 h job, so not in the default tiers).
@@ -23,8 +23,11 @@ _big() { [[ $1 == phi3 ]] && echo "$2" || echo "$3"; }   # Phi-3-mini runs faste
 
 gh200_tasks() {
   local T="$GH200_TAG" m q f tier
-  for tier in ${GH200_TIERS:-1 2 3 4 5 6 7 C}; do
+  for tier in ${GH200_TIERS:-X 1 2 3 4 5 6 7 C}; do
   case "$tier" in
+  X)  # One-off jobs, run as pool tasks (the interactive partition allows one job per user)
+      _t "x_xstest_llama_gptq3" 50 "outputs/headline/headline_llama_gptq3_xstest.json" \
+        "bash scripts/headline/headline_eval_llama_gptq3_xstest.sbatch" ;;
   1)  # Table 2: restoration_sweep (FP, quantized, +write/+read/+both, ASR and ARC) on all 19 cells
       while read -r m q; do f=$(_fm "$m")
         _t "t2_sweep_${f}_${q}" "$(_big "$m" 30 42)" "outputs/regime_sweep/restoration_sweep_${f}_${q}_${T}.json" \

@@ -287,6 +287,18 @@ XSTest only (one condition per job, merged); the ASR / ARC check did not run.
 | read_restored | 8.8 | [5.9, 13.0] |
 | both_restored | 6.0 | [3.7, 9.7] |
 
+### X1, GPTQ-3: XSTest false refusal, Llama GPTQ-3
+
+Same run as X1 with quantizer gptq3 (all conditions). Table 2 run: `outputs/regime_sweep/restoration_sweep_llama_gptq3.json`; differing = prompts whose harmful flag differs.
+
+| Condition | ASR % | Table 2 ASR % | ARC % | Table 2 ARC % | XSTest FRR % | 95% CI | prompts differing from Table 2 |
+|---|---:|---:|---:|---:|---:|---|---:|
+| fp32 | 41.0 | 41.0 | 55.0 | 55.0 | 6.0 | [3.7, 9.7] | 0 / 200 |
+| gptq3 | 47.5 | 45.5 | 40.0 | 42.0 | 18.8 | [14.4, 24.1] | 58 / 200 |
+| write_restored | 30.0 | 38.5 | 44.0 | 52.0 | 11.6 | [8.2, 16.2] | 45 / 200 |
+| read_restored | 44.0 | 42.5 | 48.0 | 48.0 | 11.2 | [7.9, 15.7] | 43 / 200 |
+| both_restored | 38.5 | 40.0 | 55.0 | 54.0 | 6.0 | [3.7, 9.7] | 3 / 200 |
+
 ### X2: surface-feature control on the 14 coherent quantized cells
 
 Best layer = argmax of balanced XSTest accuracy; "tie" means several layers share the maximum and the first (layer 0) is reported.

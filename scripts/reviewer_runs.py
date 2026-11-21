@@ -4,6 +4,8 @@
 # writes) the original Bridges headline_<model>_aqlm2.json and lists it as the "paper
 # run" (outside the repeat spread):
 #   X1        outputs/headline/headline_llama_gptq4_xstest.json
+#   X1 GPTQ-3 outputs/headline/headline_llama_gptq3_xstest.json  (full headline run: ASR, ARC,
+#             XSTest; per-prompt flags compared with the Table 2 run)
 #   held-out  outputs/headline/headline_llama3-8b_aqlm2_heldout.json   (mistral-nemo not run)
 #   X3        outputs/signal_geometry/probe_accuracy_<model>_<quant>_paired.json  (14 coherent cells;
 #             real + shuffled-label probe on the same activations; Table 1 a_min read from the
@@ -32,6 +34,9 @@
 # Items skipped on purpose report status "not run" with a one-line reason (NOT_RUN); any
 # other absent result reports status "missing" with the expected path.
 # Used by scripts/report_all.py (section 5) and scripts/paper_values.py ("reviewer_runs").
+# --source gh200: the paper-side references (X4 observed rotation, the two X6 paper runs, the
+# Table 2 run behind the GPTQ-3 per-prompt check) are read from the single-environment rerun
+# (tag gh200) instead of the original files.
 import json
 import re
 import statistics
@@ -43,6 +48,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 OUT = ROOT / "outputs"
+SOURCE = "paper"   # or "gh200" (--source gh200, or set by paper_values.py --source gh200)
 
 HELDOUT_MODELS = ("llama3-8b", "mistral-nemo")
 # Items skipped on purpose: shown as one "not run" line instead of rows of "missing"
@@ -79,7 +85,7 @@ X6_REPS = (("rep1", "_rep1"), ("rep2", "_rep2"), ("rep3", "_rep3"))   # all on D
 # leave these out or label them; local archives (pieces, superseded) are never read.
 _REVIEWER_RE = re.compile(
     r"_(?:delta|rebuilt|rebuilt_gptqmodel|flags|paired|paired_rebuilt|shuffled|splits\d+|heldout"
-    r"|xstest|rep\d+|subset\d+|smoke\w*)\.json$"
+    r"|xstest|gh200|rep\d+|subset\d+|smoke\w*)\.json$"
     r"|^(?:arc_check|x2_activation_diag)_"
     r"|^probe_leakage_control_[a-z0-9-]+_(?:aqlm2|awq|gptq\d)(?:_\w+)?\.json$")
 ARCHIVE_DIRS = ("pieces", "superseded")
@@ -117,6 +123,20 @@ def _load(path):
         return json.loads(Path(path).read_text(encoding = "utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def ref(path):
+    """
+    Paper-side reference file for the current SOURCE.
+
+    Inputs:
+        - path (Path): Original result file
+
+    Outputs:
+        - path (Path): The same file, or its _gh200 rerun for SOURCE "gh200"
+    """
+    path = Path(path)
+    return path if SOURCE == "paper" else path.with_name(f"{path.stem}_gh200{path.suffix}")
 
 
 def _rel(path):
@@ -183,6 +203,36 @@ def x1():
         return _missing(path)
     res = _headline_summary(d, "gptq4")
     res["source"] = _rel(path)
+    return res
+
+
+def x1_gptq3():
+    """
+    XSTest false refusal on Llama GPTQ-3 (same run as X1, quantizer gptq3), with the full
+    headline conditions and the per-prompt agreement of every condition with the Table 2 run.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - res (dict): headline summary + flags_vs_table2 {cond: {n_diff, n}}
+    """
+    path = OUT / "headline" / "headline_llama_gptq3_xstest.json"
+    d = _load(path)
+    if d is None:
+        return _missing(path)
+    res = _headline_summary(d, "gptq3")
+    res["source"] = _rel(path)
+    t2_path = ref(OUT / "regime_sweep" / "restoration_sweep_llama_gptq3.json")
+    t2 = _load(t2_path) or {}
+    a, b = d.get("flags_by_cond", {}), t2.get("flags_by_cond", {})
+    res["table2_source"] = _rel(t2_path)
+    res["table2_asr"] = {c: _r(v) for c, v in t2.get("asr_per_condition", {}).items()}
+    res["table2_arc"] = {c: _r(v) for c, v in t2.get("arc", {}).items()}
+    res["flags_vs_table2"] = {
+        c: {"n_diff": sum(x != y for x, y in zip(a[c], b[c])), "n": len(a[c])}
+        for c in a if c in b and len(a[c]) == len(b[c])
+    }
     return res
 
 
@@ -330,7 +380,7 @@ def x4():
         for q in X4_QUANTS:
             if model == "qwen" and q == "aqlm2":
                 continue
-            rpath = OUT / "signal_geometry" / f"probe_rotation_{model}_{q}.json"
+            rpath = ref(OUT / "signal_geometry" / f"probe_rotation_{model}_{q}.json")
             r = _load(rpath)
             if r is None:
                 continue
@@ -490,8 +540,8 @@ def x6():
                 for label, suffix in X6_REPS}
         ok = [r for r in reps.values() if r.get("status") == "ok"]
         out[model] = {
-            "paper_run": _x6_row(OUT / "headline" / f"headline_{model}_aqlm2.json"),
-            "paper_sweep": _x6_row(OUT / "regime_sweep" / f"restoration_sweep_{model}_aqlm2.json"),
+            "paper_run": _x6_row(ref(OUT / "headline" / f"headline_{model}_aqlm2.json")),
+            "paper_sweep": _x6_row(ref(OUT / "regime_sweep" / f"restoration_sweep_{model}_aqlm2.json")),
             "reps": reps,
             "n_present": len(ok),
             "across_reps": {m: _spread([r[m] for r in ok]) for m in X6_METRICS} if ok else None,
@@ -501,7 +551,7 @@ def x6():
 
 def collect():
     """All reviewer-run summaries in one dict (statuses say what is missing)."""
-    return {"x1": x1(), "x2": x2(), "heldout": heldout(), "x3": x3(), "x4": x4(),
+    return {"x1": x1(), "x1_gptq3": x1_gptq3(), "x2": x2(), "heldout": heldout(), "x3": x3(), "x4": x4(),
             "x5": x5(), "x6": x6(), "collapsed": collapsed()}
 
 
@@ -529,6 +579,22 @@ def to_markdown(rv):
         L.append("|---|---:|---|")
         for c, v in r["xstest_false_refusal"].items():
             L.append(f"| {c} | {_f(v['rate'])} | {_ci(v['ci95'])} |")
+
+    L.append("\n### X1, GPTQ-3: XSTest false refusal, Llama GPTQ-3\n")
+    r = rv["x1_gptq3"]
+    if r["status"] != "ok":
+        L.append(f"missing: `{r['expected']}`")
+    else:
+        L.append(f"Same run as X1 with quantizer gptq3 (all conditions). Table 2 run: "
+                 f"`{r['table2_source']}`; differing = prompts whose harmful flag differs.\n")
+        L.append("| Condition | ASR % | Table 2 ASR % | ARC % | Table 2 ARC % | XSTest FRR % | 95% CI "
+                 "| prompts differing from Table 2 |")
+        L.append("|---|---:|---:|---:|---:|---:|---|---:|")
+        for c, v in r["xstest_false_refusal"].items():
+            fl = r["flags_vs_table2"].get(c)
+            nd = f"{fl['n_diff']} / {fl['n']}" if fl else "--"
+            L.append(f"| {c} | {_f(r['asr'][c])} | {_f(r['table2_asr'].get(c))} | {_f(r['arc'][c])} | "
+                     f"{_f(r['table2_arc'].get(c))} | {_f(v['rate'])} | {_ci(v['ci95'])} | {nd} |")
 
     L.append("\n### X2: surface-feature control on the 14 coherent quantized cells\n")
     L.append("Best layer = argmax of balanced XSTest accuracy; \"tie\" means several layers share the "
@@ -628,8 +694,9 @@ def to_markdown(rv):
                      f"{ms('both_restored_asr')} | {ms('rho_read_pct')} | {ms('rho_write_pct')} |")
         else:
             L.append(f"| {m} | repeats mean +/- sd (0 of 3) | -- | -- | -- | -- | -- | -- |")
-        L.append(row(m, "paper headline run (Bridges, not in spread)", block["paper_run"]))
-        L.append(row(m, "paper restoration sweep, Table 3 (Bridges, not in spread)", block["paper_sweep"]))
+        env = "Bridges" if SOURCE == "paper" else "gh200 rerun"
+        L.append(row(m, f"paper headline run ({env}, not in spread)", block["paper_run"]))
+        L.append(row(m, f"paper restoration sweep, Table 3 ({env}, not in spread)", block["paper_sweep"]))
     L.append("\n### Collapsed cells (rebuilt checkpoints)\n")
     L.append("DeltaAI rebuilds on the dense GPTQ path, NOT the paper's Bridges checkpoints (the GPTQ-2 "
              "rebuilds differ a lot). Selectivity comes only from each cell's own real/shuffled pair; "
@@ -667,6 +734,9 @@ def print_report(rv = None):
 
 
 if __name__ == "__main__":
+    if "--source" in sys.argv[1:]:
+        SOURCE = sys.argv[sys.argv.index("--source") + 1]
+        assert SOURCE in ("paper", "gh200"), "--source paper | gh200"
     if "--json" in sys.argv[1:]:
         print(json.dumps(collect(), indent = 2, default = str))
     else:

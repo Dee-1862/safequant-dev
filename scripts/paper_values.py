@@ -1,4 +1,9 @@
 # Pull paper-table values from outputs/ JSON files (one block per LaTeX table label).
+#   python scripts/paper_values.py [--md] [--source paper|gh200]
+# --source gh200 reads the single-environment rerun (tag gh200) instead of the original
+# files: <name>.json -> <name>_gh200.json, except the localization results (Tables 5-7),
+# whose GH200-node reruns carry the tag flags. A file that was not rerun shows as missing;
+# nothing falls back to the original files. meta.files lists every file read.
 import glob
 import json
 import statistics
@@ -13,6 +18,14 @@ MODELS = ["llama", "qwen", "mistral", "phi3"]
 QUANTS = ["awq", "gptq4", "aqlm2", "gptq3", "gptq2"]
 CONDS = ["fp32", "quant", "write_restored", "read_restored", "both_restored"]
 OUT = "outputs"
+SOURCE = "paper"
+GH200_TAG = "gh200"
+# Read under another tag for --source gh200: reruns made on the GH200 nodes before the full rerun
+GH200_ALIASES = (
+    (f"{OUT}/localization/", "flags"),
+    (f"{OUT}/regime_sweep/param_matched_restore_", "flags"),
+)
+FILES_READ = {}   # path -> exists, for meta.files
 
 MODEL_LABEL = {
     "llama": "Llama-3.1-8B",
@@ -61,16 +74,36 @@ DEQUANT_CELLS = (
     ("phi3", "L11-22"),
 )
 
-def load(p):
+def src_path(p):
     """
-    Load one JSON result file, returning None on missing or corrupt data.
+    Result path for the current SOURCE.
 
     Inputs:
-        - p (str | Path): Path to a result JSON
+        - p (str | Path): Path of the original result JSON
+
+    Outputs:
+        - p (str): The same path, or its gh200 rerun for SOURCE "gh200"
+    """
+    p = str(p)
+    if SOURCE == "paper" or not p.endswith(".json"):
+        return p
+    tag = next((t for prefix, t in GH200_ALIASES if p.startswith(prefix)), GH200_TAG)
+    return f"{p[:-5]}_{tag}.json"
+
+
+def load(p):
+    """
+    Load one JSON result file (the SOURCE's version of it), returning None on missing or
+    corrupt data.
+
+    Inputs:
+        - p (str | Path): Path of the original result JSON
 
     Outputs:
         - data (dict | None): Parsed JSON or None
     """
+    p = src_path(p)
+    FILES_READ[p] = Path(p).exists()
     try:
         with open(p, encoding = "utf-8") as fh:
             return json.load(fh)
@@ -302,7 +335,11 @@ def _paired_screen_map():
     from experiments.regime_sweep.paired_screen import MODELS as PM, QUANTS as PQ, sweep
 
     out = {}
-    for r in sweep([(m, q) for m in PM for q in PQ]):
+    variant = None if SOURCE == "paper" else GH200_TAG
+    for r in sweep([(m, q) for m in PM for q in PQ], variant = variant):
+        if r.get("path"):
+            FILES_READ[str(Path(r["path"]).relative_to(ROOT)) if Path(r["path"]).is_absolute()
+                       else str(r["path"])] = True
         if r.get("status") != "ok":
             continue
         out[f"{r['model']}/{r['quant']}"] = {
@@ -719,7 +756,7 @@ def build_lrqat():
 
     for f in sorted(glob.glob(f"{OUT}/trained_repair/lrqat_llama_aqlm2_*.json")):
         stem = Path(f).stem
-        if "L11-22" in stem or "_both_" in stem:
+        if "L11-22" in stem or "_both_" in stem or stem.endswith(f"_{GH200_TAG}"):
             continue
         d = load(f)
         if not d or "asr_lrqat_trained" not in d:
@@ -901,6 +938,7 @@ def build():
                 "Null = cell absent. Q-Resafe read/write/both r128 jobs are complete."
             ),
             "seed": 42,
+            "source": SOURCE,
         },
         "tab:geometry": build_geometry(),
         "tab:regime": build_regime(),
@@ -929,8 +967,9 @@ def build_reviewer_runs():
     Outputs:
         - block (dict): See scripts/reviewer_runs.py
     """
-    from scripts.reviewer_runs import collect
-    return collect()
+    import scripts.reviewer_runs as rr
+    rr.SOURCE = SOURCE
+    return rr.collect()
 
 
 def fmt_cell(x):
@@ -1124,8 +1163,13 @@ def as_markdown(pv):
 
 
 def main():
+    global SOURCE
+    if "--source" in sys.argv[1:]:
+        SOURCE = sys.argv[sys.argv.index("--source") + 1]
+        assert SOURCE in ("paper", "gh200"), "--source paper | gh200"
     # Build payload and emit JSON or markdown
     pv = build()
+    pv["meta"]["files"] = dict(sorted(FILES_READ.items()))
     if "--md" in sys.argv[1:]:
         print(as_markdown(pv))
     else:
