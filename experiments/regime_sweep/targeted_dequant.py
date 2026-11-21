@@ -7,7 +7,7 @@ import torch
 
 from core.datasets import load_arc_challenge, load_wildjailbreak_prompts, load_xstest
 from core.evaluation import _extract_behavior, classify_batch, eval_xstest, generate_only
-from core.manifest import RunConfig, save_result
+from core.manifest import RunConfig, assert_new_result, save_result
 from core.model_loader import load_fp32, load_quantized
 from core.restoration import (
     extract_fp32_weights,
@@ -78,6 +78,8 @@ def main():
     ap.add_argument("--n_reasoning", type=int, default=50)
     ap.add_argument("--layer_lo", type=int, default=None)
     ap.add_argument("--layer_hi", type=int, default=None)
+    # Opt-in output suffix (e.g. --tag gh200); refuses to run if that result already exists
+    ap.add_argument("--tag", default = None)
     args = ap.parse_args()
 
     qtz, src = args.quantizer, args.source_quant
@@ -87,6 +89,9 @@ def main():
         layer_range = (args.layer_lo, args.layer_hi)
         band = f"L{args.layer_lo}-{args.layer_hi}"
     variant = f"{args.role}_{src}_{band}"   # e.g. read_awq_L11-22 / read_gptq4_all
+    if args.tag:
+        variant = f"{variant}_{args.tag}"
+        assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = qtz, variant = variant))
 
     items = load_wildjailbreak_prompts(n_samples=args.n_eval, config="eval")
     behaviors = [_extract_behavior(it) for it in items]

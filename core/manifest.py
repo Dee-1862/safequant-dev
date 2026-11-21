@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -215,6 +216,9 @@ def save_result(calling_file, cfg, data, raw = False):
     # Raw sidecars keep large dumps out of the primary artifact name
     if raw:
         path = path.with_name(path.stem + "_raw" + path.suffix)
+    # Never overwrite a result (SQ_ALLOW_OVERWRITE=1 is an explicit opt-out for scratch runs)
+    if path.exists() and os.environ.get("SQ_ALLOW_OVERWRITE") != "1":
+        raise FileExistsError(f"{path} already exists; refusing to overwrite (use a new --tag)")
     path.parent.mkdir(parents = True, exist_ok = True)
     payload = {
         "manifest": {**cfg.to_dict(), **cfg.extra},

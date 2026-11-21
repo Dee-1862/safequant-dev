@@ -21,7 +21,7 @@ from core.evaluation import (
 from core.lrqat import (
     inject_lrqat_adapters, merge_all, injected_effective_bits,
 )
-from core.manifest import RunConfig, find_result, save_result
+from core.manifest import RunConfig, assert_new_result, find_result, save_result
 from core.model_loader import load_fp32, load_quantized, get_weight
 from core.residuals import get_inner
 from core.restoration import READ_PROJS, WRITE_PROJS, measure_arc, get_proj_sets
@@ -356,6 +356,8 @@ def main():
     ap.add_argument("--layer_lo", type = int, default = None,
                     help = "restrict adapters to layers [lo,hi) for the depth-band hybrid")
     ap.add_argument("--layer_hi", type = int, default = None)
+    # Opt-in output suffix (e.g. --tag gh200); refuses to run if that result already exists
+    ap.add_argument("--tag", default = None)
     ap.add_argument("--output", default = None,
                     help = "override output path (default via save_result mirror)")
     args = ap.parse_args()
@@ -370,6 +372,10 @@ def main():
         layer_range = (args.layer_lo, args.layer_hi)
         band = f"L{args.layer_lo}-{args.layer_hi}"
     lrqat_variant = f"{args.role}_int{args.n_bits}" + ("" if band == "all" else f"_{band}")
+    if args.tag:
+        lrqat_variant = f"{lrqat_variant}_{args.tag}"
+        assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer,
+                                             variant = lrqat_variant))
 
     print("=" * 74)
     print(f"  LR-QAT low-bit repair  |  role={args.role}  |  INT-{args.n_bits}")

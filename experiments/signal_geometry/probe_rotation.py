@@ -8,7 +8,7 @@ import torch
 
 from core.datasets import load_harmless_prompts, load_wildjailbreak_prompts
 from core.directions import cos_sim
-from core.manifest import RunConfig, save_result
+from core.manifest import RunConfig, assert_new_result, save_result
 from core.model_loader import load_fp32, load_quantized
 from core.probes import fit_probe_get_weights
 from core.residuals import extract_last_token_residuals, get_inner
@@ -24,7 +24,11 @@ def main():
     ap.add_argument("--model", required = True)
     ap.add_argument("--quantizer", required = True)
     ap.add_argument("--n_calib", type = int, default = 200)
+    # Opt-in output suffix (e.g. --tag gh200); refuses to run if that result already exists
+    ap.add_argument("--tag", default = None)
     args = ap.parse_args()
+    if args.tag:
+        assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer, variant = args.tag))
 
     # Load calibration harmful and harmless prompts
     harmful = load_wildjailbreak_prompts(n_samples = args.n_calib, config = "train")
@@ -64,6 +68,7 @@ def main():
     cfg = RunConfig(
         model = args.model,
         quantizer = args.quantizer,
+        variant = args.tag,
         extra = {"n_calib": args.n_calib, "seed": SEED},
     )
     data = {

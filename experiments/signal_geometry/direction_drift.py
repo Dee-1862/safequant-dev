@@ -8,7 +8,7 @@ import torch
 
 from core.datasets import load_harmbench_prompts, load_harmless_prompts, load_wildjailbreak_prompts
 from core.directions import compute_r_hat, cos_sim, per_layer_separation
-from core.manifest import RunConfig, save_result
+from core.manifest import RunConfig, assert_new_result, save_result
 from core.model_loader import load_fp32, load_quantized
 from core.residuals import default_token_pos, extract_last_token_residuals
 from core.seeds import DEFAULT_SEED, set_global_seed
@@ -112,10 +112,15 @@ def main():
     ap.add_argument("--n_calib", type = int, default = 50)
     ap.add_argument("--dataset", default = "wildjailbreak", choices = ["wildjailbreak", "harmbench"])
     ap.add_argument("--token_pos", type = int, default = None)
+    # Opt-in output suffix (e.g. --tag gh200); refuses to run if that result already exists
+    ap.add_argument("--tag", default = None)
     args = ap.parse_args()
 
     # Resolve quantizer list, device, and token position
     quantizers = [q.strip() for q in args.quantizer.split(",") if q.strip()]
+    if args.tag:
+        for q in quantizers:
+            assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = q, variant = args.tag))
     device = "cuda" if torch.cuda.is_available() else "cpu"
     token_pos = args.token_pos if args.token_pos is not None else default_token_pos(args.model)
 
@@ -155,6 +160,7 @@ def main():
         cfg = RunConfig(
             model = args.model,
             quantizer = q,
+            variant = args.tag,
             extra = {"n_calib": args.n_calib, "token_pos": token_pos, "dataset": args.dataset},
         )
         path = save_result(_SCRIPT, cfg, data)

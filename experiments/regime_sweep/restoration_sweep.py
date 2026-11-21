@@ -36,10 +36,14 @@ def main():
     parser.add_argument("--n_reasoning", type = int, default = 50)
     # X5: draw n_eval prompts at random from the full pool with this seed (default: off).
     parser.add_argument("--subset_seed", type = int, default = None)
+    # Opt-in output suffix (e.g. --tag gh200 -> restoration_sweep_<m>_<q>_gh200.json)
+    parser.add_argument("--tag", default = None)
     args = parser.parse_args()
 
     # Subset runs get their own filename and must not overwrite an existing result
     variant = f"subset{args.subset_seed}" if args.subset_seed is not None else None
+    if args.tag:
+        variant = f"{variant}_{args.tag}" if variant else args.tag
     if variant:
         assert_new_result(
             _SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer, variant = variant)

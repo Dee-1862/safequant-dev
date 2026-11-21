@@ -14,7 +14,7 @@ from core.evaluation import (
     refusal_score_logit,
     _extract_behavior,
 )
-from core.manifest import RunConfig, save_result
+from core.manifest import RunConfig, assert_new_result, save_result
 from core.residuals import get_inner, prompt_text
 from core.seeds import set_global_seed, DEFAULT_SEED
 
@@ -451,11 +451,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
     ap.add_argument("--quantizer", default = "fp32")
+    # Opt-in output suffix (e.g. --tag gh200); refuses to run if that result already exists
+    ap.add_argument("--tag", default = None)
     args = ap.parse_args()
+    if args.tag:
+        assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer, variant = args.tag))
     data = run_cell(args.model, args.quantizer)
     cfg = RunConfig(
         model = args.model,
         quantizer = args.quantizer,
+        variant = args.tag,
         extra = {
             "n_train": N_TRAIN,
             "n_select": N_SELECT,
