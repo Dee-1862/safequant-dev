@@ -60,6 +60,10 @@ gh200_tasks() {
         # tasks; its output (tag ${T}share) is compared with the solo run, not used in tables.
         _t "k_share_drift_llama_awq" 15 "outputs/signal_geometry/direction_drift_llama_awq_${T}share.json" \
           "python -u -m experiments.signal_geometry.direction_drift --model llama7b --quantizer awq --n_calib 200 --tag ${T}share"
+        # The first check ran alone (too little time left to share); this one runs again with
+        # the same settings so that it shares the GPU. Same use: comparison only.
+        _t "k_share2_drift_llama_awq" 15 "outputs/signal_geometry/direction_drift_llama_awq_${T}share2.json" \
+          "python -u -m experiments.signal_geometry.direction_drift --model llama7b --quantizer awq --n_calib 200 --tag ${T}share2"
       fi
       while read -r m q; do f=$(_fm "$m")
         [[ ($tier == 5 && $m != llama7b) || ($tier == 5b && $m == llama7b) ]] && continue
