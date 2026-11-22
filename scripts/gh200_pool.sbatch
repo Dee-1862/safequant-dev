@@ -11,7 +11,8 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 # order, one task per GPU (CUDA_VISIBLE_DEVICES), until no task fits in the time left.
 # Light tasks (estimate <= GH200_LIGHT_MIN, default 20 min: geometry, controls) may share a GPU,
 # up to GH200_SLOTS per GPU (default 3); they must fit 2.5 x estimate in the time left.
-# Heavier tasks only start on an empty GPU and run alone.
+# Heavier tasks only start on an empty GPU and run alone; while one that fits is waiting for
+# a GPU to empty, no lower-priority light task is started (priority order is kept).
 # Submitted by scripts/gh200_rerun_queue.sh (one job at a time on the interactive partition,
 # e.g. --gpus-per-node=4 --cpus-per-task=64 --time=1:55:00).
 # A task is started at most once: it is claimed with an atomic mkdir in $GH200_CLAIMS/<key>
@@ -55,17 +56,21 @@ reap() {   # collect finished tasks, free their GPU slots
 
 while :; do
   reap
-  started=0
+  started=0 drain=0
   while IFS=$'\t' read -r key est out cmd; do
     [[ -e "$CLAIMS/$key" || -e "$out" ]] && continue
     left=$(( (END - $(date +%s)) / 60 ))
     light=0; (( est <= LIGHT && SLOTS > 1 )) && light=1
+    (( light && drain )) && continue                # a higher-priority heavy task is waiting
     s=""                                            # GPU for this task
     for g in $(seq 0 $((NGPU - 1))); do
       if (( light )); then (( GPU_HEAVY[$g] == 0 && GPU_N[$g] < SLOTS )) && { s=$g; break; }
       else (( GPU_N[$g] == 0 )) && { s=$g; break; }; fi
     done
-    [[ -z "$s" ]] && continue                       # no GPU free for this kind of task
+    if [[ -z "$s" ]]; then                          # no GPU free for this kind of task
+      (( ! light && est * 14 / 10 <= left )) && drain=1
+      continue
+    fi
     if (( light && GPU_N[$s] > 0 )); then
       (( est * 25 / 10 > left )) && continue        # shared GPU runs slower
     else

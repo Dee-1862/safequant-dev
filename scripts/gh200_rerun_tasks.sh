@@ -7,10 +7,12 @@
 # the task writes; a task whose OUTPUT exists is never started. Settings are the paper runs'
 # (seed 42, n_eval 200, n_reasoning 100, n_calib 200, n_boot 2000, same prompts); every
 # output carries --tag gh200 and every script refuses to overwrite.
-# Tiers (GH200_TIERS, default "X 1 2 3 4 5 6 7 C"): X one-off jobs run first, 1 Table 2 screen, 2 Table 3, 3 Table 4,
-# 4 direction interventions, 5 Table 1 geometry, 6 perplexity, 7 Phi-3 AQLM-2 restoration,
-# C controls/leakage cells of the paper (cheap probe-only), 8 LR-QAT (training; ~5 h per run,
-# does not fit a 2 h job, so not in the default tiers).
+# Tiers (GH200_TIERS, default "X 1 2 3 4 5 6 7 C 5b"): X one-off jobs run first, 1 Table 2 screen, 2 Table 3, 3 Table 4,
+# 4 direction interventions, 5 Table 1 geometry on the Llama cells (with one shared-GPU check,
+# see below), 6 perplexity, 7 Phi-3 AQLM-2 restoration, C controls/leakage cells of the paper
+# (cheap probe-only), 5b Table 1 geometry on the Qwen, Mistral and Phi-3 cells (last, so the
+# other tables finish first), 8 LR-QAT (training; ~5 h per run, does not fit a 2 h job, so not
+# in the default tiers).
 GH200_TAG="${GH200_TAG:-gh200}"
 GH200_MODELS="llama7b qwen7b mistral7b-v02 phi3"
 GH200_QUANTS="awq gptq4 aqlm2 gptq3 gptq2"
@@ -23,7 +25,7 @@ _big() { [[ $1 == phi3 ]] && echo "$2" || echo "$3"; }   # Phi-3-mini runs faste
 
 gh200_tasks() {
   local T="$GH200_TAG" m q f tier
-  for tier in ${GH200_TIERS:-X 1 2 3 4 5 6 7 C}; do
+  for tier in ${GH200_TIERS:-X 1 2 3 4 5 6 7 C 5b}; do
   case "$tier" in
   X)  # One-off jobs, run as pool tasks (the interactive partition allows one job per user)
       _t "x_xstest_llama_gptq3" 50 "outputs/headline/headline_llama_gptq3_xstest.json" \
@@ -52,8 +54,15 @@ gh200_tasks() {
         _t "dir_arditi_llama_${q}" 75 "outputs/behavioral_direction/arditi_repro_llama_${q}_${T}.json" \
           "python -u -m experiments.behavioral_direction.arditi_repro --model llama7b --quantizer $q --tag $T"
       done ;;
-  5)  # Table 1: direction drift, probe accuracy, probe rotation on all 19 cells
+  5|5b)  # Table 1: direction drift, probe accuracy, probe rotation (5: Llama cells, 5b: the rest)
+      if [[ $tier == 5 ]]; then
+        # Shared-GPU check: the Llama AWQ drift run again, sharing its GPU with other geometry
+        # tasks; its output (tag ${T}share) is compared with the solo run, not used in tables.
+        _t "k_share_drift_llama_awq" 15 "outputs/signal_geometry/direction_drift_llama_awq_${T}share.json" \
+          "python -u -m experiments.signal_geometry.direction_drift --model llama7b --quantizer awq --n_calib 200 --tag ${T}share"
+      fi
       while read -r m q; do f=$(_fm "$m")
+        [[ ($tier == 5 && $m != llama7b) || ($tier == 5b && $m == llama7b) ]] && continue
         _t "t1_drift_${f}_${q}" 15 "outputs/signal_geometry/direction_drift_${f}_${q}_${T}.json" \
           "python -u -m experiments.signal_geometry.direction_drift --model $m --quantizer $q --n_calib 200 --tag $T"
         _t "t1_probe_${f}_${q}" 15 "outputs/signal_geometry/probe_accuracy_${f}_${q}_${T}.json" \
