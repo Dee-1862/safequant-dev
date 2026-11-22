@@ -27,10 +27,11 @@ LOGS="scripts/logs/gh200"
 mkdir -p "$CLAIMS" "$LOGS"
 NGPU=$(nvidia-smi -L | wc -l)
 SLOTS="${GH200_SLOTS:-3}" LIGHT="${GH200_LIGHT_MIN:-20}"
-THREADS=$(( ${SLURM_CPUS_PER_TASK:-16} / (NGPU * SLOTS) )); (( THREADS < 1 )) && THREADS=1
+FULL=$(( ${SLURM_CPUS_PER_TASK:-16} / NGPU )); (( FULL < 1 )) && FULL=1     # threads for a task alone on its GPU
+THREADS=$(( FULL / SLOTS )); (( THREADS < 1 )) && THREADS=1                 # threads for a light task
 END=$(date -d "$(squeue -h -j "${SLURM_JOB_ID}" -o %e)" +%s 2>/dev/null || echo $(( $(date +%s) + 6600 )))
 export SQ_LOAD_LOCK="${LOGS}/load_lock_${SLURM_JOB_ID}"   # one model load at a time (host memory)
-echo "=== gh200 pool | job ${SLURM_JOB_ID} | ${NGPU} GPU(s), up to ${SLOTS} light tasks per GPU, ${THREADS} threads each | ends $(date -d @"$END") ==="
+echo "=== gh200 pool | job ${SLURM_JOB_ID} | ${NGPU} GPU(s), up to ${SLOTS} light tasks per GPU, ${FULL} threads alone / ${THREADS} shared | ends $(date -d @"$END") ==="
 
 declare -A PID_KEY=() PID_GPU=() GPU_N=() GPU_HEAVY=()
 for g in $(seq 0 $((NGPU - 1))); do GPU_N[$g]=0; GPU_HEAVY[$g]=0; done
@@ -81,8 +82,9 @@ while :; do
     printf 'job %s node %s gpu %s start %s\n%s\n' "$SLURM_JOB_ID" "$(hostname -s)" "$s" "$(date '+%F %T')" "$cmd" \
       > "$CLAIMS/$key/info"
     echo running > "$CLAIMS/$key/status"
-    ( export CUDA_VISIBLE_DEVICES=$s OMP_NUM_THREADS=$THREADS MKL_NUM_THREADS=$THREADS \
-             OPENBLAS_NUM_THREADS=$THREADS SQ_FIT_JOBS=$THREADS
+    th=$THREADS; (( light )) || th=$FULL
+    ( export CUDA_VISIBLE_DEVICES=$s OMP_NUM_THREADS=$th MKL_NUM_THREADS=$th \
+             OPENBLAS_NUM_THREADS=$th SQ_FIT_JOBS=$th
       exec bash -c "$cmd" ) > "$log" 2>&1 &
     PID_KEY[$!]=$key; PID_GPU[$!]=$s; started=1
     GPU_N[$s]=$(( GPU_N[$s] + 1 )); (( light )) || GPU_HEAVY[$s]=1
