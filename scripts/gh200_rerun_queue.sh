@@ -9,7 +9,7 @@
 #   bash scripts/gh200_rerun_queue.sh --test-only            # sbatch --test-only (start estimate)
 #   nohup setsid bash scripts/gh200_rerun_queue.sh >> scripts/logs/gh200/queue.log 2>&1 &
 #   bash scripts/gh200_rerun_queue.sh --release <key> "<reason>"   # rerun one crashed task
-# Env: GH200_TIERS (default "X 1 2 3 4 5 6 7 C 5b"), GH200_GPUS (4), GH200_TIME (1:55:00),
+# Env: GH200_TIERS (default "X 1 2 3 5 6 7 C 5b 4"), GH200_GPUS (4), GH200_TIME (1:55:00),
 # GH200_SHORT_TIME (unset = off; e.g. 1:00:00): while a pending task fits a job of this length
 # (1.4 x estimate), jobs are submitted with it (short jobs start sooner via backfill); long
 # tasks get GH200_TIME jobs once only they are left.
@@ -52,7 +52,7 @@ main() {
       log "released $key (logged in RERUN_LOG.md)"; return ;;
   esac
 
-  log "queue start: tiers ${GH200_TIERS:-X 1 2 3 4 5 6 7 C 5b}, ${GPUS} GPUs x ${TIME} (short ${SHORT:-off}) on ${PART}"
+  log "queue start: tiers ${GH200_TIERS:-X 1 2 3 5 6 7 C 5b 4}, ${GPUS} GPUs x ${TIME} (short ${SHORT:-off}) on ${PART}"
   local current=""
   while :; do
     local pending=0 short=0 key est out cmd
