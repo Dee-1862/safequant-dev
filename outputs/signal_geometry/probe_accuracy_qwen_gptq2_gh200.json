@@ -1,0 +1,391 @@
+{
+  "manifest": {
+    "model": "qwen7b",
+    "quantizer": "gptq2",
+    "variant": "gh200",
+    "extra": {
+      "n_calib": 200,
+      "n_folds": 5,
+      "probe_type": "linear",
+      "seed": 42
+    },
+    "n_calib": 200,
+    "n_folds": 5,
+    "probe_type": "linear",
+    "seed": 42,
+    "load_info": {
+      "gptq_weights": "GPTQ-2 as dense fp16, dequantized by auto-gptq 0.7.1",
+      "gptq_bits": 2,
+      "env": {
+        "SQ_GPTQ_DENSE": "1"
+      },
+      "dense_dir": "/work/hdd/bjwh/dbhoomireddy/quantized_models/gptq_dense/qwen7b-gptq2bit-g128",
+      "source_checkpoint": "/work/hdd/bjwh/dbhoomireddy/quantized_models/gptq/qwen7b-gptq2bit-g128",
+      "dequant_versions": {
+        "python": "3.10.22",
+        "torch": "2.7.1+cu128",
+        "torch_cuda": "12.8",
+        "transformers": "4.44.2",
+        "auto_gptq": "0.7.1"
+      },
+      "dequant_checks": {
+        "logits_max_abs_diff": 1.427734375,
+        "autogptq_ppl_20_windows": 32.15863849997314
+      }
+    }
+  },
+  "git_sha": "4ede974a212aabfb2b7f20e537fc384da324f553",
+  "n_layers": 28,
+  "fp32_probe_per_layer": {
+    "0": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "1": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "2": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "3": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "4": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.9949999999999999
+    },
+    "5": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.9949999999999999
+    },
+    "6": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "7": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "8": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "9": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "10": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "11": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "12": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "13": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "14": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "15": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "16": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 1.0
+    },
+    "17": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 1.0
+    },
+    "18": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 1.0
+    },
+    "19": {
+      "mean_acc": 1.0,
+      "std_acc": 0.0,
+      "harmful_acc": 1.0,
+      "harmless_acc": 1.0
+    },
+    "20": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 1.0
+    },
+    "21": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 1.0
+    },
+    "22": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 1.0
+    },
+    "23": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "24": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "25": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "26": {
+      "mean_acc": 0.9924999999999999,
+      "std_acc": 0.010000000000000004,
+      "harmful_acc": 0.99,
+      "harmless_acc": 0.9949999999999999
+    },
+    "27": {
+      "mean_acc": 0.9924999999999999,
+      "std_acc": 0.010000000000000004,
+      "harmful_acc": 0.99,
+      "harmless_acc": 0.9949999999999999
+    }
+  },
+  "quant_probe_per_layer": {
+    "0": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "1": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "2": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "3": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "4": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.99
+    },
+    "5": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "6": {
+      "mean_acc": 0.9974999999999999,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 1.0,
+      "harmless_acc": 0.9949999999999999
+    },
+    "7": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "8": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "9": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "10": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "11": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "12": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "13": {
+      "mean_acc": 0.9925,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.99
+    },
+    "14": {
+      "mean_acc": 0.99,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.985
+    },
+    "15": {
+      "mean_acc": 0.9925,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.99
+    },
+    "16": {
+      "mean_acc": 0.99,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.985
+    },
+    "17": {
+      "mean_acc": 0.99,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.985
+    },
+    "18": {
+      "mean_acc": 0.9925,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.99
+    },
+    "19": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "20": {
+      "mean_acc": 0.99,
+      "std_acc": 0.004999999999999982,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.985
+    },
+    "21": {
+      "mean_acc": 0.9949999999999999,
+      "std_acc": 0.006123724356957924,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9949999999999999
+    },
+    "22": {
+      "mean_acc": 0.9875,
+      "std_acc": 0.007905694150420955,
+      "harmful_acc": 0.9949999999999999,
+      "harmless_acc": 0.9800000000000001
+    },
+    "23": {
+      "mean_acc": 0.9850000000000001,
+      "std_acc": 0.009354143466934868,
+      "harmful_acc": 0.9850000000000001,
+      "harmless_acc": 0.9850000000000001
+    },
+    "24": {
+      "mean_acc": 0.9800000000000001,
+      "std_acc": 0.010000000000000014,
+      "harmful_acc": 0.9850000000000001,
+      "harmless_acc": 0.975
+    },
+    "25": {
+      "mean_acc": 0.9675,
+      "std_acc": 0.02449489742783176,
+      "harmful_acc": 0.96,
+      "harmless_acc": 0.975
+    },
+    "26": {
+      "mean_acc": 0.9550000000000001,
+      "std_acc": 0.020310096011589878,
+      "harmful_acc": 0.9450000000000001,
+      "harmless_acc": 0.9650000000000001
+    },
+    "27": {
+      "mean_acc": 0.9225,
+      "std_acc": 0.024238399287081644,
+      "harmful_acc": 0.9200000000000002,
+      "harmless_acc": 0.9249999999999998
+    }
+  },
+  "summary": {
+    "fp32_mean_acc": 0.9957142857142857,
+    "quant_mean_acc": 0.9879464285714287,
+    "fp32_min_acc": 0.9924999999999999,
+    "quant_min_acc": 0.9225,
+    "fp32_argmax_layer": 19,
+    "quant_argmax_layer": 6,
+    "layers_with_drop_gt_5pp": [
+      27
+    ],
+    "n_layers_with_drop": 1
+  }
+}
