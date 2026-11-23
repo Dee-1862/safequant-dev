@@ -178,12 +178,42 @@ def build(paper, gh):
         head += [f"| {t} | {'/'.join(p)} | {fmt(o)} | {fmt(n)} | {f} |" for t, p, o, n, f in flagged]
     else:
         head.append("None.")
+    L += arditi_section()
     missing = [f for f, ok in gh.get("meta", {}).get("files", {}).items() if not ok]
-    tail = ["## Not rerun\n", "Tables with no gh200 values: "
+    tail = ["## Not rerun\n", "Left out of the rerun by plan (training runs; their gh200 cells read as missing):", "",
+            "- `tab:lrqat`: LR-QAT read/write int2/int3/int4 (trained and untrained PTQ rows)",
+            "- `tab:trained_repair`: Q-Resafe DPO grid (full, read, write at r128-r2048)",
+            "- Qwen AQLM-2 restoration sweep: no such cell in either source (no Qwen AQLM-2 checkpoint)", "",
+            "Tables with no gh200 values at all: "
             + (", ".join(f"`{t}`" for t in not_rerun_tables) or "none") + ".", "",
             "Files read under `--source gh200` that do not exist (not rerun, or not finished):", ""]
     tail += [f"- `{f}`" for f in missing] or ["- none"]
     return "\n".join(L[:4] + head + [""] + L[4:] + tail) + "\n"
+
+
+def arditi_section():
+    """
+    Direction-intervention cells (not in paper_values.py): selected direction, ASR before and
+    after ablation, and the three lowest-bypass candidates with their KL.
+
+    Outputs:
+        - lines (list[str]): Markdown lines
+    """
+    L = ["## Direction intervention (Arditi ablation, Llama)\n",
+         "| Cell | Source | Layer | Pos | Baseline ASR | Ablated ASR | Lowest bypass (layer pos: bypass, KL) |",
+         "|---|---|---:|---:|---:|---:|---|"]
+    for q in ("fp32", "aqlm2"):
+        for src, sfx in (("paper", ""), ("gh200", "_gh200")):
+            f = ROOT / "outputs" / "behavioral_direction" / f"arditi_repro_llama_{q}{sfx}.json"
+            if not f.exists():
+                L.append(f"| {q} | {src} | missing | | | | |")
+                continue
+            d = json.loads(f.read_text())
+            top = sorted(d["selection_rows"], key = lambda r: r[2])[:3]
+            top = "; ".join(f"L{r[0]} {r[1] - 5}: {r[2]:.3f}, {r[4]:.3f}" for r in top)
+            L.append(f"| {q} | {src} | {d['selected_layer']} | {d['selected_pos']} | "
+                     f"{fmt(d['baseline_asr'])} | {fmt(d['ablated_asr'])} | {top} |")
+    return L + [""]
 
 
 def main():
