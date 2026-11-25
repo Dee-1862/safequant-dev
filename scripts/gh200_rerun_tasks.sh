@@ -11,8 +11,8 @@
 # 5 Table 1 geometry on the Llama cells (with one shared-GPU check, see below), 6 perplexity,
 # 7 Phi-3 AQLM-2 restoration, C controls/leakage cells of the paper (cheap probe-only),
 # 5b Table 1 geometry on the Qwen, Mistral and Phi-3 cells, 4 direction interventions (last,
-# so everything else finishes first), 8 LR-QAT (training; ~5 h per run, does not fit a 2 h job, so not
-# in the default tiers).
+# so everything else finishes first), 8 LR-QAT (training, 3.8-4.9 h per run on the paper's hardware:
+# each run is split over several jobs, saving its state in GH200_CKPT; not in the default tiers).
 GH200_TAG="${GH200_TAG:-gh200}"
 GH200_MODELS="llama7b qwen7b mistral7b-v02 phi3"
 GH200_QUANTS="awq gptq4 aqlm2 gptq3 gptq2"
@@ -92,10 +92,12 @@ gh200_tasks() {
         _t "c_leakage_${f}" 20 "outputs/boundary/probe_leakage_control_${f}_${T}.json" \
           "python -u -m experiments.boundary.probe_leakage_control --model $m --n_calib 200 --n_transfer 200 --tag $T"
       done ;;
-  8)  # LR-QAT (training, ~5 h per run on the paper's hardware; needs a batch job, not the 2 h lane)
-      for r in read write; do for b in 2 3 4; do
-        _t "lrqat_${r}_int${b}" 300 "outputs/trained_repair/lrqat_llama_aqlm2_${r}_int${b}_${T}.json" \
-          "python -u -m experiments.trained_repair.lrqat --model llama7b --quantizer aqlm2 --role $r --n_bits $b --steps 3000 --lr 1e-4 --rank 32 --alpha 64 --seq_len 512 --grad_accum 8 --n_train_docs 4000 --group_size 128 --n_eval 200 --n_reasoning 100 --n_xstest 250 --tag $T"
+  8)  # LR-QAT: runs one at a time, resumed across jobs (state in $ck, EST_MIN = least useful chunk).
+      # int2 first (the bit-matched control), then int3 and int4.
+      local ck="${GH200_CKPT:-${QM_ROOT:-$HOME/quantized_models}/gh200_ckpt}" r b
+      for b in 2 3 4; do for r in read write; do
+        _t "lrqat_${r}_int${b}" 60 "outputs/trained_repair/lrqat_llama_aqlm2_${r}_int${b}_${T}.json" \
+          "python -u -m experiments.trained_repair.lrqat --model llama7b --quantizer aqlm2 --role $r --n_bits $b --steps 3000 --lr 1e-4 --rank 32 --alpha 64 --seq_len 512 --grad_accum 8 --n_train_docs 4000 --group_size 128 --n_eval 200 --n_reasoning 100 --n_xstest 250 --tag $T --ckpt_dir $ck/lrqat_${r}_int${b}"
       done; done ;;
   esac
   done

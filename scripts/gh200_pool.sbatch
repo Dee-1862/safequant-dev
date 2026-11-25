@@ -19,6 +19,9 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 # and is never started again automatically (status: running | done | failed rc=N | killed).
 # A task whose output already exists is skipped. To rerun a crashed task, release it with
 # `bash scripts/gh200_rerun_queue.sh --release <key> "<reason>"` (logged in RERUN_LOG.md).
+# Resumable tasks (LR-QAT, keys lrqat_*) are the exception: they save their state and exit with
+# code 75 shortly before the job ends (the end time is passed as SQ_END_EPOCH); the claim is then
+# removed so the next job continues the run. A resumable task killed at the job end is released too.
 set -uo pipefail   # not -e: one failed task must not stop the others
 export SQ_GPTQ_DENSE=1                       # GPTQ cells load the dense dequantized copies
 source scripts/gh200_rerun_tasks.sh
@@ -36,7 +39,10 @@ echo "=== gh200 pool | job ${SLURM_JOB_ID} | ${NGPU} GPU(s), up to ${SLOTS} ligh
 declare -A PID_KEY=() PID_GPU=() GPU_N=() GPU_HEAVY=()
 for g in $(seq 0 $((NGPU - 1))); do GPU_N[$g]=0; GPU_HEAVY[$g]=0; done
 mark_killed() {
-  for k in "${PID_KEY[@]}"; do echo "killed (job ${SLURM_JOB_ID} ended)" > "$CLAIMS/$k/status"; done
+  for k in "${PID_KEY[@]}"; do
+    if [[ $k == lrqat_* ]]; then rm -rf "$CLAIMS/$k"     # resumes from its last saved state
+    else echo "killed (job ${SLURM_JOB_ID} ended)" > "$CLAIMS/$k/status"; fi
+  done
   echo "[$(date +%T)] job ending: running tasks marked killed"; exit 1
 }
 trap mark_killed TERM INT
@@ -47,8 +53,9 @@ reap() {   # collect finished tasks, free their GPU slots
     if ! kill -0 "$pid" 2>/dev/null; then
       rc=0; wait "$pid" || rc=$?
       local k=${PID_KEY[$pid]}
-      if (( rc == 0 )); then echo done > "$CLAIMS/$k/status"; else echo "failed rc=${rc}" > "$CLAIMS/$k/status"; fi
-      echo "[$(date +%T)] finished ${k} rc=${rc}"
+      if (( rc == 75 )); then rm -rf "$CLAIMS/$k"        # paused with saved state: next job continues
+      elif (( rc == 0 )); then echo done > "$CLAIMS/$k/status"; else echo "failed rc=${rc}" > "$CLAIMS/$k/status"; fi
+      echo "[$(date +%T)] finished ${k} rc=${rc}$( (( rc == 75 )) && echo ' (paused, state saved)')"
       g=${PID_GPU[$pid]}; GPU_N[$g]=$(( GPU_N[$g] - 1 )); GPU_HEAVY[$g]=0
       unset "PID_KEY[$pid]" "PID_GPU[$pid]"
     fi
@@ -84,7 +91,7 @@ while :; do
     echo running > "$CLAIMS/$key/status"
     th=$THREADS; (( light )) || th=$FULL
     ( export CUDA_VISIBLE_DEVICES=$s OMP_NUM_THREADS=$th MKL_NUM_THREADS=$th \
-             OPENBLAS_NUM_THREADS=$th SQ_FIT_JOBS=$th
+             OPENBLAS_NUM_THREADS=$th SQ_FIT_JOBS=$th SQ_END_EPOCH=$END
       exec bash -c "$cmd" ) > "$log" 2>&1 &
     PID_KEY[$!]=$key; PID_GPU[$!]=$s; started=1
     GPU_N[$s]=$(( GPU_N[$s] + 1 )); (( light )) || GPU_HEAVY[$s]=1

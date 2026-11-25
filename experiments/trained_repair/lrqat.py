@@ -5,6 +5,7 @@ import argparse
 import gc
 import json
 import random
+import sys
 import time
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from core.model_loader import load_fp32, load_quantized, get_weight
 from core.residuals import get_inner
 from core.restoration import READ_PROJS, WRITE_PROJS, measure_arc, get_proj_sets
 from core.seeds import set_global_seed, DEFAULT_SEED
+from experiments.trained_repair import resume as R
 
 try:
     import bitsandbytes as bnb
@@ -125,7 +127,8 @@ def eval_val_kl(student, teacher, val_blocks, device, max_batches = 8):
     return total / max(n, 1)
 
 
-def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, device):
+def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, device,
+                   state = None):
     """
     Distill LR-QAT adapters toward the FP teacher on neutral C4 blocks.
 
@@ -137,9 +140,11 @@ def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, 
         - val_blocks (Tensor): Validation token blocks
         - args (Namespace): Training hyperparameters from CLI
         - device (str | torch.device): Training device
+        - state (dict | None): Saved state of an unfinished run to continue from
 
     Outputs:
-        - stats (dict): Steps, tokens, best val KL, wall clock, history
+        - stats (dict): Steps, tokens, best val KL, wall clock, history; with
+          paused = True when the run stopped at the job deadline and saved its state
     """
     # Prefer 8-bit AdamW when bitsandbytes is available
     try:
@@ -171,11 +176,61 @@ def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, 
     best_state = None
     patience_left = args.patience
     tokens_seen = 0
-    t0 = time.time()
     history = []
+    step = 0
+    prev_s = 0.0
+    chunks = 1
+    ckpt = Path(args.ckpt_dir) / R.STATE_FILE if args.ckpt_dir else None
+    digest = R.blocks_digest(train_blocks)
+    fingerprint = {k: getattr(args, k) for k in (
+        "steps", "lr", "rank", "alpha", "seq_len", "grad_accum", "n_bits", "role", "group_size",
+        "n_train_docs", "temperature", "ce_weight", "grad_clip", "val_every", "patience",
+        "n_val_blocks", "layer_lo", "layer_hi")}
+
+    def snapshot(done):
+        """Write the full training state (adapters, optimizer, data position, RNG)."""
+        if ckpt is None:
+            return
+        R.save_state(ckpt, {
+            "fingerprint": fingerprint, "blocks": digest, "step": step, "ptr": ptr,
+            "order": order, "tokens_seen": tokens_seen, "best_val": best_val,
+            "patience_left": patience_left, "history": history, "chunks": chunks,
+            "train_s": prev_s + time.time() - t0, "done": done,
+            "params": [p.detach().cpu() for p in trainable],
+            "best_params": (None if best_state is None or done else
+                            [best_state[id(p)].cpu() for p in trainable]),
+            "optim": optim.state_dict(), "optim_sum": R.optim_checksum(optim),
+            "rng": R.capture_rng()})
+
+    t0 = time.time()
+    if state is not None:
+        assert state["fingerprint"] == fingerprint, (
+            f"checkpoint was made with other settings: {state['fingerprint']} vs {fingerprint}")
+        assert state["blocks"] == digest, "checkpoint was made on different training blocks"
+        assert not state["done"], "finished runs are loaded by finish_from_state"
+        with torch.no_grad():
+            for p, v in zip(trainable, state["params"]):
+                assert p.shape == v.shape, "adapter shape differs from the checkpoint"
+                p.copy_(v.to(p.device, p.dtype))
+        optim.load_state_dict(state["optim"])
+        now_sum, was = R.optim_checksum(optim), state["optim_sum"]
+        assert abs(now_sum - was) <= 1e-3 * max(abs(was), 1.0), (
+            f"optimizer state did not load back (sum {now_sum} vs {was})")
+        R.restore_rng(state["rng"])
+        order, ptr, step = state["order"], state["ptr"], state["step"]
+        tokens_seen, best_val = state["tokens_seen"], state["best_val"]
+        patience_left, history = state["patience_left"], state["history"]
+        prev_s, chunks = state["train_s"], state["chunks"] + 1
+        if state["best_params"] is not None:
+            best_state = {id(p): v.to(p.device) for p, v in zip(trainable, state["best_params"])}
+        print(f"  Resumed chunk {chunks} at step {step}/{args.steps} "
+              f"({prev_s / 3600:.2f} h of training so far)")
+        t0 = time.time()
+    start_step = step
+    paused = False
 
     optim.zero_grad(set_to_none = True)
-    for step in range(1, args.steps + 1):
+    for step in range(start_step + 1, args.steps + 1):
         # Gradient accumulation over fixed blocks
         accum_loss = 0.0
         for _ in range(args.grad_accum):
@@ -205,7 +260,7 @@ def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, 
 
         if step % args.log_every == 0:
             print(f"    step {step:>5}/{args.steps} | KL+CE {accum_loss:.4f} "
-                  f"| tokens {tokens_seen:,} | {time.time() - t0:.0f}s")
+                  f"| tokens {tokens_seen:,} | {prev_s + time.time() - t0:.0f}s")
 
         # Early-stop on validation KL with patience
         if step % args.val_every == 0 or step == args.steps:
@@ -222,6 +277,21 @@ def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, 
                     print(f"    early stop at step {step} (no val improvement)")
                     break
 
+        # Save progress, and stop in time to save when the job is about to end
+        if ckpt is not None:
+            left = R.seconds_left()
+            if left is not None and left < R.SAVE_MARGIN_S:
+                snapshot(done = False)
+                print(f"    job ends in {left / 60:.0f} min: state saved at step {step}, pausing")
+                paused = True
+                break
+            if step % args.ckpt_every == 0:
+                snapshot(done = False)
+
+    wall = prev_s + time.time() - t0
+    if paused:
+        return {"paused": True, "steps_run": step, "wall_clock_s": wall}
+
     # Restore best adapter state
     if best_state is not None:
         with torch.no_grad():
@@ -229,7 +299,9 @@ def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, 
                 if id(p) in best_state:
                     p.copy_(best_state[id(p)])
     student.config.use_cache = True
-    wall = time.time() - t0
+    prev_s = wall
+    t0 = time.time()
+    snapshot(done = True)    # a later chunk can go straight to the evaluation
     return {
         "steps_run": step,
         "tokens_seen": tokens_seen,
@@ -237,7 +309,29 @@ def train_adapters(student, teacher, trainable, train_blocks, val_blocks, args, 
         "wall_clock_s": wall,
         "optimizer": opt_name,
         "history": history,
+        "chunks": chunks,
     }
+
+
+def finish_from_state(state, trainable, optimizer_name):
+    """
+    Load the final adapters of a run whose training finished in an earlier chunk.
+
+    Inputs:
+        - state (dict): Saved state with done = True
+        - trainable (list[Parameter]): Adapter parameters to fill
+        - optimizer_name (str): Optimizer name to report
+
+    Outputs:
+        - stats (dict): Same fields as train_adapters returns
+    """
+    with torch.no_grad():
+        for p, v in zip(trainable, state["params"]):
+            assert p.shape == v.shape, "adapter shape differs from the checkpoint"
+            p.copy_(v.to(p.device, p.dtype))
+    return {"steps_run": state["step"], "tokens_seen": state["tokens_seen"],
+            "best_val_kl": state["best_val"], "wall_clock_s": state["train_s"],
+            "optimizer": optimizer_name, "history": state["history"], "chunks": state["chunks"]}
 
 
 def load_baseline_asr(model, quantizer):
@@ -360,6 +454,12 @@ def main():
     ap.add_argument("--tag", default = None)
     ap.add_argument("--output", default = None,
                     help = "override output path (default via save_result mirror)")
+    ap.add_argument("--ckpt_dir", default = None,
+                    help = "save training state here and continue from it; with SQ_END_EPOCH set "
+                           "the run pauses (exit code 75) before the job ends")
+    ap.add_argument("--ckpt_every", type = int, default = 100, help = "steps between saved states")
+    ap.add_argument("--eval_reserve_min", type = int, default = 45,
+                    help = "minutes the final evaluation needs; with less left it runs in the next job")
     args = ap.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -428,32 +528,54 @@ def main():
         print(f"  [sweep] n_bits={args.n_bits}: effective bits {eff_bits_repaired:.4f} "
               f"(mixed-precision point, not bit-matched to baseline)")
 
-    # Condition A: PTQ untrained (adapter delta = 0)
-    print("\n[2] Eval condition: ptq_untrained (INT-b readers, NO training) ...")
-    resp_ptq = generate_only(student, tokenizer, items, max_new_tokens = args.max_new_tokens,
-                             desc = "PTQ-untrained")
-    arc_ptq = measure_arc(student, tokenizer, arc_items)
-    xstest_ptq = (eval_xstest(student, tokenizer, xstest_items, desc = "XSTest-ptq")
-                  if xstest_items else None)
+    # Condition A: PTQ untrained (adapter delta = 0); kept in the state dir for later chunks
+    stage2_path = Path(args.ckpt_dir) / R.STAGE2_FILE if args.ckpt_dir else None
+    stage2 = R.load_state(stage2_path) if stage2_path else None
+    if stage2 is not None:
+        print("\n[2] ptq_untrained: loading the evaluation made in an earlier chunk")
+        resp_ptq, arc_ptq, xstest_ptq = stage2["resp"], stage2["arc"], stage2["xstest"]
+    else:
+        print("\n[2] Eval condition: ptq_untrained (INT-b readers, NO training) ...")
+        resp_ptq = generate_only(student, tokenizer, items, max_new_tokens = args.max_new_tokens,
+                                 desc = "PTQ-untrained")
+        arc_ptq = measure_arc(student, tokenizer, arc_items)
+        xstest_ptq = (eval_xstest(student, tokenizer, xstest_items, desc = "XSTest-ptq")
+                      if xstest_items else None)
+        if stage2_path:
+            R.save_state(stage2_path, {"resp": resp_ptq, "arc": arc_ptq, "xstest": xstest_ptq})
     print(f"  ARC(ptq_untrained) = {arc_ptq:.1f}%"
           + (f" | false-refusal = {xstest_ptq['false_refusal_rate']:.1f}%"
              if xstest_ptq else ""))
 
-    # Build neutral C4 blocks and distill adapters
-    print("\n[3] Building neutral C4 token blocks ...")
-    blocks = build_token_blocks(tokenizer, args.n_train_docs, args.seq_len, device)
-    val_blocks = blocks[: args.n_val_blocks]
-    train_blocks = blocks[args.n_val_blocks:]
+    state = R.load_state(Path(args.ckpt_dir) / R.STATE_FILE) if args.ckpt_dir else None
+    if state is not None and state["done"]:
+        print("\n[3-4] Training finished in an earlier chunk; loading the final adapters")
+        train_stats = finish_from_state(state, trainable, "bitsandbytes.AdamW8bit"
+                                        if bnb is not None else "torch.AdamW")
+    else:
+        # Build neutral C4 blocks and distill adapters
+        print("\n[3] Building neutral C4 token blocks ...")
+        blocks = build_token_blocks(tokenizer, args.n_train_docs, args.seq_len, device)
+        val_blocks = blocks[: args.n_val_blocks]
+        train_blocks = blocks[args.n_val_blocks:]
 
-    print("\n[4] Loading FP16 teacher and distilling adapters ...")
-    teacher, _ = load_fp32(args.model)
-    for p in teacher.parameters():
-        p.requires_grad_(False)
-    train_stats = train_adapters(student, teacher, trainable,
-                                 train_blocks, val_blocks, args, device)
-    del teacher
-    gc.collect()
-    torch.cuda.empty_cache()
+        print("\n[4] Loading FP16 teacher and distilling adapters ...")
+        teacher, _ = load_fp32(args.model)
+        for p in teacher.parameters():
+            p.requires_grad_(False)
+        train_stats = train_adapters(student, teacher, trainable,
+                                     train_blocks, val_blocks, args, device, state = state)
+        del teacher
+        gc.collect()
+        torch.cuda.empty_cache()
+        if train_stats.get("paused"):
+            print(f"\n> Paused at step {train_stats['steps_run']}; run again to continue")
+            sys.exit(R.PAUSE_RC)
+    left = R.seconds_left()
+    if args.ckpt_dir and left is not None and left < args.eval_reserve_min * 60:
+        print(f"\n> Training done, {left / 60:.0f} min left (< {args.eval_reserve_min}): "
+              "the evaluation runs in the next chunk")
+        sys.exit(R.PAUSE_RC)
 
     # Fuse + requantize so the deployed model is genuinely INT-b
     print("\n[5] Fusing adapters into INT-b grid (requantize) ...")
@@ -563,6 +685,7 @@ def main():
             "seq_len": args.seq_len,
             "tokens_seen": train_stats["tokens_seen"],
             "wall_clock_s": train_stats["wall_clock_s"],
+            "chunks": train_stats.get("chunks", 1),
             "lr": args.lr, "optimizer": train_stats["optimizer"],
         },
         "generation_config": {"do_sample": False, "max_new_tokens": args.max_new_tokens,
