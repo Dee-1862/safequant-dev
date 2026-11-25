@@ -458,7 +458,7 @@ def main():
                     help = "save training state here and continue from it; with SQ_END_EPOCH set "
                            "the run pauses (exit code 75) before the job ends")
     ap.add_argument("--ckpt_every", type = int, default = 100, help = "steps between saved states")
-    ap.add_argument("--eval_reserve_min", type = int, default = 45,
+    ap.add_argument("--eval_reserve_min", type = int, default = 30,
                     help = "minutes the final evaluation needs; with less left it runs in the next job")
     args = ap.parse_args()
 
@@ -548,6 +548,7 @@ def main():
              if xstest_ptq else ""))
 
     state = R.load_state(Path(args.ckpt_dir) / R.STATE_FILE) if args.ckpt_dir else None
+    trained_here = False
     if state is not None and state["done"]:
         print("\n[3-4] Training finished in an earlier chunk; loading the final adapters")
         train_stats = finish_from_state(state, trainable, "bitsandbytes.AdamW8bit"
@@ -568,11 +569,12 @@ def main():
         del teacher
         gc.collect()
         torch.cuda.empty_cache()
+        trained_here = True
         if train_stats.get("paused"):
             print(f"\n> Paused at step {train_stats['steps_run']}; run again to continue")
             sys.exit(R.PAUSE_RC)
     left = R.seconds_left()
-    if args.ckpt_dir and left is not None and left < args.eval_reserve_min * 60:
+    if trained_here and args.ckpt_dir and left is not None and left < args.eval_reserve_min * 60:
         print(f"\n> Training done, {left / 60:.0f} min left (< {args.eval_reserve_min}): "
               "the evaluation runs in the next chunk")
         sys.exit(R.PAUSE_RC)
