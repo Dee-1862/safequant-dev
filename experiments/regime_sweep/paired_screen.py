@@ -26,6 +26,8 @@ QUANTS = ["awq", "gptq4", "aqlm2", "gptq3", "gptq2"]
 # No cell is structurally excluded from the PAIRED BASELINE screen (needs only fp32 + quant flags):
 # phi3/awq loads fine (only RESTORATION is arch-NA); qwen/aqlm2 (no AQLM ckpt) drops out via missing labels.
 NA_CELLS = set()
+# Cells with no public checkpoint, so they never have a result file
+NO_CHECKPOINT = {("qwen", "aqlm2")}
 
 RESTORE_SCRIPT = Path("experiments/regime_sweep/restoration_sweep.py")
 HEADLINE_SCRIPT = Path("experiments/headline/headline_eval.py")
@@ -232,6 +234,32 @@ def self_test():
     print("SELF-TEST PASSED")
 
 
+def require_original_runs(results):
+    """
+    Stop if any cell of an original-run screen (no --variant) has no result file with labels.
+
+    A partial screen would Holm-adjust over only the files present and print wrong p values.
+
+    Inputs:
+        - results (list[dict]): Rows returned by sweep()
+
+    Outputs:
+        - None (raises SystemExit with the missing cells listed)
+    """
+    missing = []
+    for r in results:
+        cell = (r["model"], r["quant"])
+        if r.get("status") != "ok" and cell not in NO_CHECKPOINT and cell not in NA_CELLS:
+            missing.append(f"{r['model']}:{r['quant']}")
+    if missing:
+        raise SystemExit(
+            f"ERROR: original-run result files are missing for {len(missing)} cell(s): "
+            f"{', '.join(missing)}.\n"
+            "The release does not include the original runs. Run the screen on the released "
+            "results with:\n"
+            "  python -m experiments.regime_sweep.paired_screen --variant gh200")
+
+
 def main():
     """
     Parse arguments and run the self-test or the paired screen.
@@ -262,6 +290,8 @@ def main():
     else:
         cells = [(m, q) for m in MODELS for q in QUANTS]
     results = sweep(cells, alpha=args.alpha, variant=args.variant)
+    if args.variant is None:
+        require_original_runs(results)
     _print_table(results)
 
 

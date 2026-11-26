@@ -184,7 +184,7 @@ PIPELINE = {
                           "--model", "llama7b", "--quantizer", q)
                         for q in ("aqlm2", "fp32")]),
     "paired": ("tab:regime paired Delta ASR (McNemar + Holm; report_all helper)",
-               lambda: [M("experiments.regime_sweep.paired_screen")]),
+               lambda: [M("experiments.regime_sweep.paired_screen", "--variant", "gh200")]),
 }
 
 
