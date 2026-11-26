@@ -6,8 +6,8 @@
 # Runs:  sbatch --account=$SLURM_ACCOUNT --partition=$SLURM_PARTITION \
 #               --gpus-per-node=1 <extra args> <job.sbatch>
 # Command-line flags override the matching #SBATCH lines, so the job files keep
-# their Bridges-2 headers. Two headers cannot be overridden that way because they
-# are different options from the flags above: `--gpus=h100-80:1` (Bridges GPU
+# their H100-node headers. Two headers cannot be overridden that way because they
+# are different options from the flags above: `--gpus=h100-80:1` (an H100-node GPU
 # type, rejected or double-counted elsewhere). This script therefore strips
 # `#SBATCH --gpus=...` lines from a temporary copy that sbatch reads; the files on
 # disk are untouched. Set SQ_KEEP_GPUS_LINE=1 to disable the stripping.

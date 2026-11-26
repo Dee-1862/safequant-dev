@@ -3,9 +3,9 @@
 #   source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"   (sbatch; run from repo root)
 #
 # Cluster-specific bits come from .env (see .env.example):
-#   CONDA_SH   path to conda.sh. Empty -> auto-detect the Bridges-2 install, else
+#   CONDA_SH   path to conda.sh. Empty -> auto-detect the H100-node install, else
 #              assume conda is already on PATH (e.g. via MODULES).
-#   CUDA_HOME  only exported when set (Bridges-2 default used if that dir exists
+#   CUDA_HOME  only exported when set (the H100-node default is used if that dir exists
 #              and CUDA_HOME is unset).
 #   MODULES    space-separated list passed to `module load` before conda activate.
 #   CONDA_ENV  env to activate (skipped when empty).
@@ -29,7 +29,7 @@ export OMP_NUM_THREADS="${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-1}}"
 export MKL_NUM_THREADS="${MKL_NUM_THREADS:-${OMP_NUM_THREADS}}"
 export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-${OMP_NUM_THREADS}}"
 export SQ_LOG_DIR="${SQ_LOG_DIR:-${REPO_ROOT}/scripts/logs}"
-# GPTQ via dense copies (core/model_loader.py): where $QM_ROOT/gptq_dense exists (Delta),
+# GPTQ via dense copies (core/model_loader.py): where $QM_ROOT/gptq_dense exists (the GH200 nodes),
 # every GPTQ cell (2/3/4-bit) loads the fp16 weights auto-gptq 0.7.1 computes, so all
 # GPTQ results share one load path. A missing dense copy is an error, never a fallback.
 # SQ_GPTQ_DENSE=0 (in .env or --export) restores the gptqmodel path.
@@ -39,15 +39,15 @@ fi
 
 mkdir -p "${SQ_LOG_DIR}" "${HF_HOME}" "${HF_DATASETS_CACHE}" "${QM_ROOT}"
 
-# --- Bridges-2 legacy defaults (only when nothing is configured) -------------
-_BRIDGES_CONDA="/opt/packages/anaconda3-2024.10-1/etc/profile.d/conda.sh"
-_BRIDGES_CUDA="/opt/packages/cuda/v12.4.0"
-if [[ -z "${CONDA_SH:-}" && -f "${_BRIDGES_CONDA}" ]]; then
-  CONDA_SH="${_BRIDGES_CONDA}"
-  : "${MODULES=gcc/10.2.0}"          # unset -> Bridges default; set-but-empty -> none
+# --- H100-node legacy defaults (only when nothing is configured) -------------
+_H100_CONDA="/opt/packages/anaconda3-2024.10-1/etc/profile.d/conda.sh"
+_H100_CUDA="/opt/packages/cuda/v12.4.0"
+if [[ -z "${CONDA_SH:-}" && -f "${_H100_CONDA}" ]]; then
+  CONDA_SH="${_H100_CONDA}"
+  : "${MODULES=gcc/10.2.0}"          # unset -> H100-node default; set-but-empty -> none
 fi
-if [[ -z "${CUDA_HOME:-}" && -d "${_BRIDGES_CUDA}" ]]; then
-  CUDA_HOME="${_BRIDGES_CUDA}"
+if [[ -z "${CUDA_HOME:-}" && -d "${_H100_CUDA}" ]]; then
+  CUDA_HOME="${_H100_CUDA}"
 fi
 
 # --- modules, CUDA, conda ----------------------------------------------------

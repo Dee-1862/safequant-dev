@@ -23,7 +23,7 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 #   outputs/headline/headline_<model>_aqlm2_subset<k>.json
 #   outputs/regime_sweep/restoration_sweep_<model>_aqlm2_subset<k>.json   (if ALSO_RESTORATION=1)
 # 24 h is the cap for a full 2 cells x 5 seeds run; split it by CELLS/SEEDS if needed
-# (Delta's limit is 48 h).
+# (the partition limit is 48 h).
 
 CELLS="${CELLS:-llama7b phi3}"
 SEEDS="${SEEDS:-1 2 3 4 5}"

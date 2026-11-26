@@ -1,5 +1,5 @@
 #!/bin/bash
-# Create the two conda envs on Delta's project filesystem (run once, on a login node).
+# Create the two conda envs on the project filesystem of the GH200 nodes (run once, on a login node).
 #
 #   bash scripts/make_envs.sh            # both envs
 #   bash scripts/make_envs.sh clean      # sq_clean only
@@ -14,13 +14,13 @@
 #
 # Pins:
 #   sq_clean     torch 2.9, transformers 4.57, bitsandbytes 0.49, optimum 2.2.0,
-#                gptqmodel 7.1.0 are what the Bridges-2 env recorded (docs/LRQAT_REPAIR.md,
+#                gptqmodel 7.1.0 are what the H100 environment recorded (docs/LRQAT_REPAIR.md,
 #                docs/MODELS_QUANTIZATION.md, core/model_loader.py load shim). The other
 #                pins are minor-level best guesses (see requirements.txt). Replace them
-#                with a Bridges `conda env export` if you have one.
+#                with that environment's `conda env export` if you have one.
 #   sq_autogptq  auto-gptq 0.7.1, transformers 4.44.2, torch 2.2.2, numpy<2
 #                (auto-gptq 0.7.1 does not support newer transformers/torch).
-#                On aarch64 (DeltaAI GH200) there is no CUDA torch 2.2.2, so it uses
+#                On aarch64 (the GH200 nodes) there is no CUDA torch 2.2.2, so it uses
 #                torch 2.7.1+cu128 and builds auto-gptq 0.7.1 from source with
 #                BUILD_CUDA_EXT=0 (no inference kernels; quantization is plain torch).
 # Every pip install runs under a constraints file, so a dependency can never move torch,
@@ -221,7 +221,7 @@ make_autogptq() {
   local C="${TMPDIR}/sq_autogptq_constraints.txt"
   local AG_TORCH
   if [[ "$(uname -m)" == "aarch64" ]]; then
-    # DeltaAI (GH200): no aarch64 CUDA torch exists before 2.7.0 (first on the cu128
+    # On the GH200 nodes: no aarch64 CUDA torch exists before 2.7.0 (first on the cu128
     # index), and auto-gptq 0.7.1 publishes only an sdist. Build auto-gptq from source
     # with BUILD_CUDA_EXT=0 (pure-python; quantization itself is torch code, the skipped
     # extensions are inference kernels). peft pinned to a release contemporary with

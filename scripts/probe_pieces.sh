@@ -14,8 +14,8 @@
 #   diag:<model>:<quant>[:<tag>] X2 activation diagnostic, FP32 vs quantized (x2_activation_diag;
 #                                ran as diag:mistral7b-v02:aqlm2:delta)
 # AQLM gate: pieces on mistral7b-v02 aqlm2 (our only 2x8 AQLM checkpoint, Triton kernel on
-# aarch64) wait until its DeltaAI PPL (tag delta) is within AQLM_GATE_TOL of the paper's value.
-# Collapsed cells use tag "rebuilt" (DeltaAI rebuilt checkpoints, dense GPTQ path).
+# aarch64) wait until its GH200-node PPL (tag delta) is within AQLM_GATE_TOL of the paper's value.
+# Collapsed cells use tag "rebuilt" (checkpoints rebuilt on the GH200 nodes, dense GPTQ path).
 # Every script refuses to overwrite an existing result.
 #
 # Claims: whichever job starts a piece first claims it with an atomic mkdir in
@@ -115,7 +115,7 @@ piece_min() {
 # filename model token (outputs/...)
 file_model() { case "$1" in llama7b) echo llama ;; mistral7b-v02) echo mistral ;; qwen7b) echo qwen ;; *) echo "$1" ;; esac; }
 
-# AQLM gate: 0 when <model> aqlm2 DeltaAI PPL (tag delta) is within AQLM_GATE_TOL of the paper's
+# AQLM gate: 0 when <model> aqlm2 GH200-node PPL (tag delta) is within AQLM_GATE_TOL of the paper's
 AQLM_GATE_MODELS="${AQLM_GATE_MODELS:-mistral7b-v02}"
 AQLM_GATE_TOL="${AQLM_GATE_TOL:-0.02}"
 aqlm_gate_ok() {
@@ -130,8 +130,8 @@ except Exception:
 PY
 }
 
-# Ready = its checkpoint can be loaded now (GPTQ cells need the dense copy on Delta; gated AQLM
-# cells need a passing DeltaAI PPL check)
+# Ready = its checkpoint can be loaded now (GPTQ cells need the dense copy on the GH200 nodes; gated AQLM
+# cells need a passing GH200-node PPL check)
 piece_ready() {
   local kind m q t
   IFS=: read -r kind m q t <<< "$1"

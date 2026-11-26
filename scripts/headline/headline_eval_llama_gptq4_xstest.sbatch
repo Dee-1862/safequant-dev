@@ -73,7 +73,7 @@ for (cond, metric), (key, src, ref) in paper.items():
 if warn:
     print("  WARNING: X1 differs from the paper by more than 2 points: " + "; ".join(warn))
     print("  Note: both runs score ARC on the same 100 items (--n_reasoning 100). The checkpoint")
-    print("  is rebuilt on Delta, so check it before using X1's XSTest next to Table 2.")
+    print("  is rebuilt on the GH200 nodes, so check it before using X1's XSTest next to Table 2.")
 else:
     print("  OK: quant and +R ASR/ARC within 2 points of the paper.")
 PY

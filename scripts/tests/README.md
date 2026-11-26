@@ -1,4 +1,4 @@
-# Bridges-2 smoke tests
+# H100-node smoke tests
 
 Tiny GPU jobs to prove the checkout, env, seed, and model cells work **before** you submit the full multi-model grid.
 

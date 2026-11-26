@@ -11,9 +11,9 @@
 source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 
 # WikiText-2 PPL check of ONE cell against the paper value: a rebuilt GPTQ cell
-# (queue.sh --gptq-all, after its build) or a public AWQ checkpoint on Delta's stack
+# (queue.sh --gptq-all, after its build) or a public AWQ checkpoint on the GH200 stack
 # (queue.sh --awq-ppl, EXP_QUANT=awq PPL_TAG=delta: aarch64 uses autoawq's Triton
-# path, Bridges used awq_ext). Example:
+# path, the H100 nodes used awq_ext). Example:
 #   bash scripts/submit.sh scripts/regime_sweep/wikitext_ppl_rebuilt.sbatch \
 #     --export=ALL,EXP_MODEL=phi3,EXP_QUANT=gptq4,WTPPL_FP32=1
 # EXP_MODEL  model alias (llama7b, qwen7b, mistral7b-v02, phi3)

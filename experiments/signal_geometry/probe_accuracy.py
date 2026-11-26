@@ -277,7 +277,7 @@ def main_paired(args):
 
     fp_sum, q_sum = _pair_summary(fp_real, fp_shuf, layers), _pair_summary(q_real, q_shuf, layers)
 
-    # Consistency check: this run's real-label a_min vs Table 1 (the Bridges probe_accuracy run)
+    # Consistency check: this run's real-label a_min vs Table 1 (the H100-node probe_accuracy run)
     t1_path = result_path(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer))
     t1 = None
     if t1_path.exists():

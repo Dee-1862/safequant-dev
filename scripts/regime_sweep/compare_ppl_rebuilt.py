@@ -6,7 +6,7 @@ Reads outputs/regime_sweep/wikitext_ppl_<m>_<q>_wikitext2_ppl_<tag>.json (the re
 run) and the untagged paper file wikitext_ppl_<m>_<q>_wikitext2_ppl.json, prints both
 with the relative difference, and warns if it exceeds --tol percent (default 2). The
 fp32 row is printed too when the tagged run measured fp32 (environment control: if
-fp32 also moves, the difference is the Delta environment, not the checkpoint).
+fp32 also moves, the difference is the GH200-node environment, not the checkpoint).
 Read-only; always exits 0 unless a file is missing (exit 1).
 """
 import argparse

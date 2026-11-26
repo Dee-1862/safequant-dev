@@ -8,7 +8,7 @@
 #SBATCH --error=scripts/logs/setup_%j.err
 source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 
-# One-time Delta setup: fill QM_ROOT (~200 GB) and HF_HOME with every checkpoint,
+# One-time setup on the GH200 nodes: fill QM_ROOT (~200 GB) and HF_HOME with every checkpoint,
 # held-out model, judge and dataset the reviewer runs need. No GPU needed.
 #
 # Submit on the cheap CPU partition when .env names one:

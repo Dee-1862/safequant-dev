@@ -150,6 +150,6 @@ For a complete reproduction of all 4 findings at n_eval=1000, n_arc=1000:
 | Appendix C (4 failed-static methods) | 3.5 hr | 3.5 |
 | **Total** | ~28 hr | ~28 H100-hours |
 
-Wall time on Bridges-2 with parallel SLURM dispatch: ~5-7 hours real time.
+Wall time on the H100 nodes with parallel SLURM dispatch: ~5-7 hours real time.
 
 ?8 Prediction-3 corroboration (single-direction alpha=1 ablation) requires no additional compute -- it's a column of the Finding 2 output.

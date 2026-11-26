@@ -3,7 +3,7 @@
 Backend: GPTQ_BACKEND env var or --backend, "autogptq" (default) | "gptqmodel".
   autogptq   auto-gptq 0.7.1 in the sq_autogptq env ($AGENV). The paper's checkpoints.
   gptqmodel  gptqmodel in the sq_clean env ($CONDA_ENV). Fallback where auto-gptq
-             cannot run (e.g. if the source build fails on DeltaAI aarch64).
+             cannot run (e.g. if the source build fails on aarch64, as on the GH200 nodes).
 Both use the same recipe: bits/group_size from the CLI, desc_act=True, sym=True,
 damp 0.1, and the same WikiText-2 calibration windows (build_calibration below, one
 code path for both backends; the sbatch passes 128 x 2048 tokens, seed 42).

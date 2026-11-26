@@ -1,5 +1,5 @@
 #!/bin/bash
-# Submit the whole reviewer-run queue on Delta with Slurm dependencies.
+# Submit the whole reviewer-run queue on the GH200 nodes with Slurm dependencies.
 #
 #   bash scripts/queue.sh                # full runs
 #   bash scripts/queue.sh --smoke        # tiny dry run of every job (~1 h)
@@ -14,7 +14,7 @@
 #   options: --skip-setup  (checkpoints already downloaded)
 #            --skip-gptq   (GPTQ-4 checkpoint already built; auto-detected too)
 #
-# Run order on Delta (README): envs -> setup -> --gptq-only -> --smoke ->
+# Run order on the GH200 nodes (README): envs -> setup -> --gptq-only -> --smoke ->
 #   bash scripts/queue.sh --skip-setup --skip-gptq
 #
 # Graph (full):   setup ──┬─> X3, X4, X2, held-out, Task 3 (x3 jobs), Task 4, X5
@@ -51,13 +51,13 @@
 # --awq-ppl: one WikiText-2 PPL job per AWQ cell (llama7b, qwen7b, mistral7b-v02, phi3;
 # public checkpoints) after setup, tag delta (AWQ_PPL_TAG overrides), printed next to
 # the paper value with a warning above 2%; each also measures fp32 under that tag.
-# Reason: on aarch64 autoawq runs its Triton kernels (no awq_ext wheels), Bridges ran
+# Reason: on aarch64 autoawq runs its Triton kernels (no awq_ext wheels), the H100 nodes ran
 # awq_ext. X2's AWQ cells then run as their own job after these four. Combine with
 # --gptq-only --gptq-all to submit only the GPTQ build/PPL and AWQ PPL jobs.
 #
 # Time limits: every job gets --time = 1.5 x its expected runtime (rounded up to 15 min,
 # capped at 48 h) from the EST table below, so short jobs can backfill. TIME_SCALE=<x>
-# multiplies every estimate (e.g. TIME_SCALE=1.5 if the smoke test shows Delta is
+# multiplies every estimate (e.g. TIME_SCALE=1.5 if the smoke test shows these nodes are
 # slower). Estimates are guesses unless the table says "measured"; check them against
 # the smoke test and the first real runs. --limits prints the table and exits.
 #
@@ -68,7 +68,7 @@
 #
 # Needs .env: SLURM_ACCOUNT + SLURM_PARTITION (GPU jobs), QM_ROOT, HF_HOME, AGENV (GPTQ
 # build). Optional: SLURM_CPU_PARTITION + SLURM_CPU_ACCOUNT -> the setup job runs on the
-# CPU partition under the CPU account (Delta CPU and GPU allocations are separate
+# CPU partition under the CPU account (CPU and GPU allocations are separate
 # accounts). Setting the partition without the account is an error; with neither, setup
 # runs on the GPU partition under SLURM_ACCOUNT.
 set -euo pipefail
@@ -136,7 +136,7 @@ if [[ $SKIP_SETUP -eq 0 && -n "${SLURM_CPU_PARTITION:-}" && -z "${SLURM_CPU_ACCO
 fi
 
 # --- expected runtimes (minutes) -> time limits ---------------------------------------
-# "measured" = seen on DeltaAI; "Bridges note" = comment in the job file (H100 runs);
+# "measured" = seen on the GH200 nodes; "H100 note" = comment in the job file (H100 runs);
 # everything else is an estimate from the workload. Unit is per job unless noted.
 TIME_SCALE="${TIME_SCALE:-1}"
 declare -A EST=(
@@ -153,13 +153,13 @@ declare -A EST_NOTE=(
   [ppl]="estimate: fp32 + one quant cell, WikiText-2 test, 2048-token windows"
   [x3]="estimate: llama7b + phi3, one load + residuals + probes each"
   [x4]="estimate: 2 FP extractions + 100 probe refits (CPU)"
-  [x2_cell]="Bridges note: ~1-1.5 h per cell"
-  [heldout]="Bridges note: headline ~7-8 h, + paired_screen ~1 h"
-  [x1]="Bridges note: headline ~7-8 h"
+  [x2_cell]="H100 note: ~1-1.5 h per cell"
+  [heldout]="H100 note: headline ~7-8 h, + paired_screen ~1 h"
+  [x1]="H100 note: headline ~7-8 h"
   [loc_perproj]="estimate: per_projection, 2 models (24 h cap covered all 3 steps)"
   [loc_depth]="estimate: depth_bands read+write, 2 models"
   [loc_pm]="estimate: param_matched, 5 seeds x 2 models"
-  [x6]="Bridges note: ~7-8 h per run"
+  [x6]="H100 note: ~7-8 h per run"
   [x5]="estimate: one headline run per subset seed (~7-8 h)"
 )
 limit_min() {  # limit_min <expected minutes>: 1.5 x scale, up to 15 min, <= 48 h
@@ -236,7 +236,7 @@ depall() {
   [[ ${#ids[@]} -gt 0 ]] && echo "--dependency=afterok:$(IFS=:; echo "${ids[*]}")" || true
 }
 
-# --- --awq-ppl: one PPL check per AWQ cell (public checkpoints, Delta stack) ---------
+# --- --awq-ppl: one PPL check per AWQ cell (public checkpoints, GH200 stack) ---------
 AWQGATE=""
 awq_ppl_submit() {  # awq_ppl_submit <dependency id or empty>
   local up="$1" m

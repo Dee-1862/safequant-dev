@@ -2,10 +2,10 @@
 # Create it with scripts/make_envs.sh, which installs this file under a constraints
 # file plus the GPTQ/AWQ backends listed at the bottom.
 #
-# [rec]   = version recorded for the Bridges-2 sq_clean env (docs/LRQAT_REPAIR.md,
+# [rec]   = version recorded for the H100 environment (sq_clean) (docs/LRQAT_REPAIR.md,
 #           docs/MODELS_QUANTIZATION.md, core/model_loader.py load shim)
 # [guess] = minor-level pin chosen to be compatible with the [rec] stack, NOT verified
-#           against Bridges. Replace with a `conda env export` from Bridges if available.
+#           against that environment. Replace with its `conda env export` if available.
 
 # --- core stack ---------------------------------------------------------------
 torch==2.9.*                 # [rec]  config, core, experiments
@@ -36,7 +36,7 @@ torchao==0.15.*              # gptqmodel 5.7 dependency (>=0.14.1). 0.15 is the 
 pytest==8.*                  # [guess] tests/test_anchors.py
 
 # --- installed separately by scripts/make_envs.sh (not via -r) -----------------------
-# gptqmodel==5.7.0           GPTQ backend behind optimum (Bridges recorded 7.1.0, but 6.0+
+# gptqmodel==5.7.0           GPTQ backend behind optimum (the H100 environment recorded 7.1.0, but 6.0+
 #                            requires transformers>=5; 5.7.0 is the newest release that
 #                            accepts 4.57.*); BUILD_CUDA_EXT=0 (torch backend is
 #                            forced in core/model_loader.py), --no-build-isolation

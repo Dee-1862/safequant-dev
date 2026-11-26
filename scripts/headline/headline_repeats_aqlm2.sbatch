@@ -12,10 +12,10 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 
 # X6 (R2 W4): same-prompt repeats for run-to-run variance. Re-runs the headline eval
 # on the DEFAULT prompts (same 200 WildJailbreak prompts as the paper run) three times
-# on Delta: --tag rep1, rep2, rep3. AQLM's 2-bit kernels are not bit-deterministic, so
-# repeats measure kernel/run noise. All three repeats run in the SAME (Delta) env, so
+# on the GH200 nodes: --tag rep1, rep2, rep3. AQLM's 2-bit kernels are not bit-deterministic, so
+# repeats measure kernel/run noise. All three repeats run in the SAME (GH200) env, so
 # environment differences cannot leak into the spread. reviewer_runs.py reports
-# mean +/- sd over rep1-rep3 only and lists the original Bridges headline run
+# mean +/- sd over rep1-rep3 only and lists the original H100-node headline run
 # separately as "paper run" (read only, not in the spread).
 #
 # Submit:  bash scripts/submit.sh scripts/headline/headline_repeats_aqlm2.sbatch

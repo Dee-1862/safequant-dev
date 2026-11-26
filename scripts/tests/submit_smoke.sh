@@ -2,7 +2,7 @@
 # Submit smoke chain with Slurm dependencies:
 #   env → (llama + phi in parallel)
 #
-# Usage (from repo root on Bridges-2):
+# Usage (from the top folder, on the H100 nodes):
 #   bash scripts/tests/submit_smoke.sh
 #   SKIP_PHI=1 bash scripts/tests/submit_smoke.sh
 #   SKIP_LLAMA=1 bash scripts/tests/submit_smoke.sh
