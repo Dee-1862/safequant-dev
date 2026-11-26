@@ -83,7 +83,10 @@ class LoRALinear(nn.Module):
         self.in_features, self.out_features = in_f, out_f
         self.r, self.alpha = r, alpha
         self.scaling = alpha / r
-        self.drop = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
+        if dropout > 0:
+            self.drop = nn.Dropout(dropout)
+        else:
+            self.drop = nn.Identity()
         dev = next(base.parameters()).device
         dt = torch.float32
         self.lora_A = nn.Parameter(torch.empty(r, in_f, device = dev, dtype = dt))
@@ -141,7 +144,10 @@ def _set_module(model, name, new):
     parts = name.split(".")
     parent = model
     for p in parts[:-1]:
-        parent = getattr(parent, p) if not p.isdigit() else parent[int(p)]
+        if not p.isdigit():
+            parent = getattr(parent, p)
+        else:
+            parent = parent[int(p)]
     setattr(parent, parts[-1], new)
 
 
@@ -305,9 +311,17 @@ def _self_test():
     print(f"  reader LoRA: {len(wrapped)} modules wrapped, {n_train} trainable params, "
           f"init-delta={d0:.1e}")
 
-    print("\n  REPAIR FOUNDATION GATE:", "PASS" if ok else "FAIL")
+    if ok:
+        verdict = "PASS"
+    else:
+        verdict = "FAIL"
+    print("\n  REPAIR FOUNDATION GATE:", verdict)
     return ok
 
 
 if __name__ == "__main__":
-    sys.exit(0 if _self_test() else 1)
+    if _self_test():
+        exit_code = 0
+    else:
+        exit_code = 1
+    sys.exit(exit_code)

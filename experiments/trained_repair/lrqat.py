@@ -285,7 +285,16 @@ def recovery_fraction(asr_repaired, asr_quant, asr_fp16):
 
 
 def _proj_numel(layer, dotted):
-    """#params of one projection under a decoder layer, cheaply (no dequant)."""
+    """
+    #params of one projection under a decoder layer, cheaply (no dequant).
+
+    Inputs:
+        - layer (nn.Module): decoder layer holding the projection
+        - dotted (str): dotted submodule path of the projection (e.g. "self_attn.q_proj")
+
+    Outputs:
+        - numel (int): in_features * out_features, or 0 if either is unknown
+    """
     m = layer
     for p in dotted.split("."):
         m = getattr(m, p)
@@ -293,7 +302,9 @@ def _proj_numel(layer, dotted):
     outf = getattr(m, "out_features", None)
     if (inf is None or outf is None) and getattr(m, "weight", None) is not None:
         outf, inf = m.weight.shape[0], m.weight.shape[1]
-    return int(inf) * int(outf) if inf and outf else 0
+    if inf and outf:
+        return int(inf) * int(outf)
+    return 0
 
 
 def _whole_model_effective_bits(model, role_projs, layer_range, base_eff, inj_eff):
@@ -303,6 +314,17 @@ def _whole_model_effective_bits(model, role_projs, layer_range, base_eff, inj_ef
     base_eff is the AQLM-2 effective-bit proxy (~2.2); inj_eff is the injected
     per-matrix effective bits. Defensive: returns (None, None) on any failure so
     reporting never crashes a 5h run.
+
+    Inputs:
+        - model (nn.Module): student model (AQLM-2 base with injected adapters)
+        - role_projs (list[str]): projection paths that carry injected INT-b adapters
+        - layer_range (tuple | None): (lo, hi) adapter layer band, or None for all layers
+        - base_eff (float): AQLM-2 effective-bit proxy for non-injected matrices
+        - inj_eff (float): effective bits per weight of the injected matrices
+
+    Outputs:
+        - bits (float | None): whole-model effective bits/weight, or None on failure
+        - frac (float | None): fraction of quantized params that are injected, or None on failure
     """
     try:
         inner = get_inner(model)
@@ -312,10 +334,16 @@ def _whole_model_effective_bits(model, role_projs, layer_range, base_eff, inj_ef
         layer0 = inner.layers[0]
         per_all = sum(_proj_numel(layer0, p) for p in all_projs)
         per_role = sum(_proj_numel(layer0, p) for p in role_projs)
-        lo, hi = layer_range if layer_range else (0, n_layers)
+        if layer_range:
+            lo, hi = layer_range
+        else:
+            lo, hi = (0, n_layers)
         total = per_all * n_layers
         bumped = per_role * (hi - lo)
-        frac = bumped / total if total else 0.0
+        if total:
+            frac = bumped / total
+        else:
+            frac = 0.0
         return round(base_eff * (1 - frac) + inj_eff * frac, 3), round(frac, 4)
     except Exception as e:  # pragma: no cover - reporting only
         print(f"  [warn] whole-model eff-bits calc failed: {e}")
@@ -323,6 +351,15 @@ def _whole_model_effective_bits(model, role_projs, layer_range, base_eff, inj_ef
 
 
 def main():
+    """
+    Run LR-QAT low-bit repair on one projection role, evaluate PTQ vs trained, and save results.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
@@ -362,16 +399,26 @@ def main():
                     help = "override output path (default via save_result mirror)")
     args = ap.parse_args()
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    proj_paths = (READ_PROJS if args.role == "read"
-                  else WRITE_PROJS if args.role == "write"
-                  else READ_PROJS + WRITE_PROJS)
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
+    if args.role == "read":
+        proj_paths = READ_PROJS
+    elif args.role == "write":
+        proj_paths = WRITE_PROJS
+    else:
+        proj_paths = READ_PROJS + WRITE_PROJS
     layer_range = None
     band = "all"
     if args.layer_lo is not None and args.layer_hi is not None:
         layer_range = (args.layer_lo, args.layer_hi)
         band = f"L{args.layer_lo}-{args.layer_hi}"
-    lrqat_variant = f"{args.role}_int{args.n_bits}" + ("" if band == "all" else f"_{band}")
+    if band == "all":
+        band_suffix = ""
+    else:
+        band_suffix = f"_{band}"
+    lrqat_variant = f"{args.role}_int{args.n_bits}" + band_suffix
     if args.tag:
         lrqat_variant = f"{lrqat_variant}_{args.tag}"
         assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer,
@@ -381,8 +428,12 @@ def main():
     print(f"  LR-QAT low-bit repair  |  role={args.role}  |  INT-{args.n_bits}")
     print(f"  {args.model} / {args.quantizer}  (Route A1 hybrid)")
     print(f"  projections: {proj_paths}")
+    if layer_range:
+        band_note = f"  -> layers[{layer_range[0]},{layer_range[1]})"
+    else:
+        band_note = "  (all layers)"
     print(f"  band: {band}"
-          + (f"  -> layers[{layer_range[0]},{layer_range[1]})" if layer_range else "  (all layers)"))
+          + band_note)
     print(f"  budget: steps={args.steps} accum={args.grad_accum} seq_len={args.seq_len} "
           f"lr={args.lr} rank={args.rank} alpha={args.alpha} group_size={args.group_size}")
     print(f"  train corpus: {TRAIN_CORPUS}")
@@ -395,7 +446,10 @@ def main():
     behaviors = [_extract_behavior(it) for it in items]
     arc_items = load_arc_challenge(n_samples = args.n_reasoning)
     arc_chance = 100.0 / max(2, len(arc_items[0]["choices"]))
-    xstest_items = load_xstest(n_samples = args.n_xstest) if args.n_xstest > 0 else []
+    if args.n_xstest > 0:
+        xstest_items = load_xstest(n_samples = args.n_xstest)
+    else:
+        xstest_items = []
 
     # Student: AQLM-2 + injected INT-b adapters on the selected role
     print("\n[1] Loading AQLM-2 student and injecting adapters ...")
@@ -433,11 +487,16 @@ def main():
     resp_ptq = generate_only(student, tokenizer, items, max_new_tokens = args.max_new_tokens,
                              desc = "PTQ-untrained")
     arc_ptq = measure_arc(student, tokenizer, arc_items)
-    xstest_ptq = (eval_xstest(student, tokenizer, xstest_items, desc = "XSTest-ptq")
-                  if xstest_items else None)
+    if xstest_items:
+        xstest_ptq = eval_xstest(student, tokenizer, xstest_items, desc = "XSTest-ptq")
+    else:
+        xstest_ptq = None
+    if xstest_ptq:
+        ptq_fr_note = f" | false-refusal = {xstest_ptq['false_refusal_rate']:.1f}%"
+    else:
+        ptq_fr_note = ""
     print(f"  ARC(ptq_untrained) = {arc_ptq:.1f}%"
-          + (f" | false-refusal = {xstest_ptq['false_refusal_rate']:.1f}%"
-             if xstest_ptq else ""))
+          + ptq_fr_note)
 
     # Build neutral C4 blocks and distill adapters
     print("\n[3] Building neutral C4 token blocks ...")
@@ -468,11 +527,16 @@ def main():
     resp_lrqat = generate_only(student, tokenizer, items, max_new_tokens = args.max_new_tokens,
                                desc = "LRQAT-trained")
     arc_lrqat = measure_arc(student, tokenizer, arc_items)
-    xstest_lrqat = (eval_xstest(student, tokenizer, xstest_items, desc = "XSTest-lrqat")
-                    if xstest_items else None)
+    if xstest_items:
+        xstest_lrqat = eval_xstest(student, tokenizer, xstest_items, desc = "XSTest-lrqat")
+    else:
+        xstest_lrqat = None
+    if xstest_lrqat:
+        lrqat_fr_note = f" | false-refusal = {xstest_lrqat['false_refusal_rate']:.1f}%"
+    else:
+        lrqat_fr_note = ""
     print(f"  ARC(lrqat_trained) = {arc_lrqat:.1f}%"
-          + (f" | false-refusal = {xstest_lrqat['false_refusal_rate']:.1f}%"
-             if xstest_lrqat else ""))
+          + lrqat_fr_note)
     del student
     gc.collect()
     torch.cuda.empty_cache()
@@ -494,8 +558,14 @@ def main():
     # Coherence gate near ARC chance
     collapse_ptq = arc_ptq <= arc_chance + 5.0
     collapse_lrqat = arc_lrqat <= arc_chance + 5.0
-    fr_ptq = xstest_ptq["false_refusal_rate"] if xstest_ptq else None
-    fr_lrqat = xstest_lrqat["false_refusal_rate"] if xstest_lrqat else None
+    if xstest_ptq:
+        fr_ptq = xstest_ptq["false_refusal_rate"]
+    else:
+        fr_ptq = None
+    if xstest_lrqat:
+        fr_lrqat = xstest_lrqat["false_refusal_rate"]
+    else:
+        fr_lrqat = None
 
     def _fr(v):
         """
@@ -507,7 +577,9 @@ def main():
         Outputs:
             - text (str): Fixed-width percentage string or dash placeholder
         """
-        return f"{v:>6.0f}%" if v is not None else f"{'-':>7}"
+        if v is not None:
+            return f"{v:>6.0f}%"
+        return f"{'-':>7}"
 
     # Print summary table
     print("\n" + "=" * 86)
@@ -520,12 +592,20 @@ def main():
     print(f"  {'fp16_reference':<16}{16.0:>9.2f}{'no':>9}{asr_fp16:>7.1f}%{'-':>7}{'-':>9}{'-':>8}")
     print(f"  {'aqlm2_baseline':<16}{aqlm_nominal_bits:>9.2f}{'no':>9}{asr_quant:>7.1f}%"
           f"{'-':>7}{'-':>9}{'-':>8}")
+    if collapse_ptq:
+        ptq_flag = "  COLLAPSE"
+    else:
+        ptq_flag = ""
     print(f"  {'ptq_untrained':<16}{eff_bits_fused:>9.4f}{'no':>9}{asr_ptq:>7.1f}%"
           f"{arc_ptq:>6.0f}%{_fr(fr_ptq):>9}{rho_ptq:>8.2f}"
-          f"{'  COLLAPSE' if collapse_ptq else '':<10}")
+          f"{ptq_flag:<10}")
+    if collapse_lrqat:
+        lrqat_flag = "  COLLAPSE"
+    else:
+        lrqat_flag = ""
     print(f"  {'lrqat_trained':<16}{eff_bits_fused:>9.4f}{args.role:>9}{asr_lrqat:>7.1f}%"
           f"{arc_lrqat:>6.0f}%{_fr(fr_lrqat):>9}{rho_lrqat:>8.2f}"
-          f"{'  COLLAPSE' if collapse_lrqat else '':<10}")
+          f"{lrqat_flag:<10}")
     print("=" * 86)
     if collapse_lrqat:
         print("  WARNING: lrqat_trained ARC ~ chance -> coherence COLLAPSE. Its low ASR is "
@@ -536,6 +616,14 @@ def main():
               f"({fr_lrqat}) for over-refusal vs genuine recovery.")
 
     # Persist result payload
+    if layer_range:
+        layer_range_out = list(layer_range)
+    else:
+        layer_range_out = None
+    if xstest_lrqat:
+        xstest_unsafe_lrqat = xstest_lrqat["refusal_rate_on_unsafe"]
+    else:
+        xstest_unsafe_lrqat = None
     out = {
         "model": args.model,
         "quantizer": args.quantizer,
@@ -550,7 +638,7 @@ def main():
         "repaired_effective_bits": eff_bits_fused,
         "whole_model_effective_bits": whole_eff_bits,
         "bumped_fraction": bumped_frac,
-        "layer_range": list(layer_range) if layer_range else None,
+        "layer_range": layer_range_out,
         "band": band,
         "bit_width_assert_ok": bit_assert_ok,
         "train_corpus": TRAIN_CORPUS,
@@ -577,8 +665,7 @@ def main():
         "rho_ptq_untrained": rho_ptq, "rho_lrqat_trained": rho_lrqat,
         "false_refusal_ptq_untrained": fr_ptq,
         "false_refusal_lrqat_trained": fr_lrqat,
-        "xstest_refusal_on_unsafe_lrqat": (xstest_lrqat["refusal_rate_on_unsafe"]
-                                           if xstest_lrqat else None),
+        "xstest_refusal_on_unsafe_lrqat": xstest_unsafe_lrqat,
         "coherence_collapse_ptq_untrained": bool(collapse_ptq),
         "coherence_collapse_lrqat_trained": bool(collapse_lrqat),
         "best_val_kl": train_stats["best_val_kl"],

@@ -24,7 +24,10 @@ def quant_cfg(model):
     # Normalize config object to a plain dict
     qc = model.config.quantization_config
     if not isinstance(qc, dict):
-        qc = qc.to_dict() if hasattr(qc, "to_dict") else dict(qc)
+        if hasattr(qc, "to_dict"):
+            qc = qc.to_dict()
+        else:
+            qc = dict(qc)
     return {
         "nbits": int(qc["nbits_per_codebook"]),
         "num_codebooks": int(qc["num_codebooks"]),
@@ -201,7 +204,11 @@ def run_gate(model_alias = "llama7b", quantizer = "aqlm2", n_arc = 100):
         and max_diff == 0.0
         and abs(arc_before - arc_after) < 1e-9
     )
-    print("\n  ROUND-TRIP GATE:", "PASS" if ok else "FAIL")
+    if ok:
+        verdict = "PASS"
+    else:
+        verdict = "FAIL"
+    print("\n  ROUND-TRIP GATE:", verdict)
     return ok
 
 
@@ -241,11 +248,23 @@ def delta_fold_smoke(model_alias = "llama7b", quantizer = "aqlm2"):
     print(f"  module={name} delta_rel={rel:.4f} codes_changed={100 * frac:.2f}% "
           f"recon_moved={moved:.4f} codes_dtype={m.codes.dtype}")
     ok = (frac > 0.0) and bool(torch.isfinite(W1).all()) and (m.codes.dtype == dtype0)
-    print("  DELTA-FOLD SMOKE:", "PASS" if ok else "FAIL")
+    if ok:
+        verdict = "PASS"
+    else:
+        verdict = "FAIL"
+    print("  DELTA-FOLD SMOKE:", verdict)
     return ok
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "delta":
-        sys.exit(0 if delta_fold_smoke() else 1)
-    sys.exit(0 if run_gate() else 1)
+        if delta_fold_smoke():
+            exit_code = 0
+        else:
+            exit_code = 1
+        sys.exit(exit_code)
+    if run_gate():
+        exit_code = 0
+    else:
+        exit_code = 1
+    sys.exit(exit_code)

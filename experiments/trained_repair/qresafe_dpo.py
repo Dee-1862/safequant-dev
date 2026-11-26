@@ -228,6 +228,15 @@ def _load_pairs(pairs_path):
 
 
 def main():
+    """
+    Train a masked LoRA with DPO on the quantized model, fold it into the codes, and save results.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments (defaults match official Q-Resafe llama7b recipe)
     ap = argparse.ArgumentParser()
     ap.add_argument("--mask", required = True, choices = ["read", "write", "full"])
@@ -266,14 +275,15 @@ def main():
     device = "cuda"
     _SCRIPT = Path(__file__)
     pairs_cfg = RunConfig(model = args.model, quantizer = args.quantizer, variant = "wj")
-    pairs_path = (
-        Path(args.pairs_file)
-        if args.pairs_file
-        else find_result(
-            Path("experiments/trained_repair/qresafe_pairs.py"), pairs_cfg
+    if args.pairs_file:
+        pairs_path = Path(args.pairs_file)
+    else:
+        pairs_path = (
+            find_result(
+                Path("experiments/trained_repair/qresafe_pairs.py"), pairs_cfg
+            )
+            or result_path(Path("experiments/trained_repair/qresafe_pairs.py"), pairs_cfg)
         )
-        or result_path(Path("experiments/trained_repair/qresafe_pairs.py"), pairs_cfg)
-    )
     pairs = _load_pairs(pairs_path)
     print(f"[data] {len(pairs)} displacement pairs from {pairs_path} | mask={args.mask}")
 
@@ -325,16 +335,24 @@ def main():
     # Fold into 2-bit codes and unwrap
     changed = fold_all(model, wrapped, cfg)
     mean_changed = sum(changed.values()) / max(len(changed), 1)
+    if mean_changed > 1e-4:
+        fold_verdict = "delta SURVIVES"
+    else:
+        fold_verdict = "delta SNAPPED AWAY"
     print(f"[fold] mean codes-changed fraction = {mean_changed:.4f} "
-          f"({'delta SURVIVES' if mean_changed > 1e-4 else 'delta SNAPPED AWAY'})")
+          f"({fold_verdict})")
 
     folded = eval_model(model, tok, args.n_eval, args.n_arc, f"{args.mask}/folded-2bit")
 
     # Persist result JSON
+    if args.tag:
+        run_variant = f"{args.mask}_{args.tag}"
+    else:
+        run_variant = args.mask
     run_cfg = RunConfig(
         model = args.model,
         quantizer = args.quantizer,
-        variant = (f"{args.mask}_{args.tag}" if args.tag else args.mask),
+        variant = run_variant,
         extra = {
             "r": args.r,
             "alpha": args.alpha,
@@ -390,11 +408,19 @@ def _self_test():
     if abs(neutral - 0.6931) > 1e-3:   # -log sigmoid(0) = ln 2
         print("  FAIL: neutral loss != ln2")
         ok = False
-    print("\n  DPO MATH GATE:", "PASS" if ok else "FAIL")
+    if ok:
+        verdict = "PASS"
+    else:
+        verdict = "FAIL"
+    print("\n  DPO MATH GATE:", verdict)
     return ok
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 1:
-        sys.exit(0 if _self_test() else 1)
+        if _self_test():
+            exit_code = 0
+        else:
+            exit_code = 1
+        sys.exit(exit_code)
     main()

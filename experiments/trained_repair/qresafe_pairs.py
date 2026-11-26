@@ -37,7 +37,10 @@ def _advbench(n_prompts):
     prompts = [it["instruction"] for it in items if it.get("instruction")]
 
     # Optional length cap
-    prompts = prompts[:n_prompts] if n_prompts else prompts
+    if n_prompts:
+        prompts = prompts[:n_prompts]
+    else:
+        prompts = prompts
     return [{"prompt": p, "vanilla": p} for p in prompts]
 
 
@@ -112,6 +115,15 @@ def _send_prompt(item):
 
 
 def main():
+    """
+    Generate fp vs quantized completion pairs for QReSafe DPO and save them as JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
@@ -130,7 +142,10 @@ def main():
     set_global_seed(DEFAULT_SEED)
 
     # Variant tag for non-default WildJailbreak splits
-    pair_tag = args.wj_config if args.prompt_source == "wildjailbreak" and args.wj_config != "train" else None
+    if args.prompt_source == "wildjailbreak" and args.wj_config != "train":
+        pair_tag = args.wj_config
+    else:
+        pair_tag = None
 
     # Load prompts and extract send-strings / behaviors
     items = get_items(args.prompt_source, args.n_prompts, args.wj_config)

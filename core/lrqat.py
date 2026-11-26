@@ -208,7 +208,10 @@ class LRQATLinear(nn.Module):
             weight = (self._scale_full() * self.W_int).to(x.dtype)
         else:
             weight = self._w_hat().to(x.dtype)
-        bias = self.bias.to(x.dtype) if self.bias is not None else None
+        if self.bias is not None:
+            bias = self.bias.to(x.dtype)
+        else:
+            bias = None
         return F.linear(x, weight, bias)
 
     @torch.no_grad()
@@ -249,7 +252,10 @@ class LRQATLinear(nn.Module):
         Outputs:
             - None
         """
-        r = self.rank if rank is None else int(rank)
+        if rank is None:
+            r = self.rank
+        else:
+            r = int(rank)
         scale_full = self._scale_full().float()
         W_deq = scale_full * self.W_int.float()
         R = weight_fp.float().to(W_deq.device) - W_deq
@@ -382,7 +388,10 @@ def inject_lrqat_adapters(
         p.requires_grad_(False)
 
     # Swap each selected projection for an LRQATLinear (optionally band-limited)
-    lo, hi = layer_range if layer_range else (0, n_layers)
+    if layer_range:
+        lo, hi = layer_range
+    else:
+        lo, hi = (0, n_layers)
     injected = []
     for l in range(n_layers):
         if not (lo <= l < hi):
@@ -392,7 +401,10 @@ def inject_lrqat_adapters(
             mod = _get_submodule(layer, proj)
             w = get_weight_fn(mod, as_dtype = torch.float32).to(device)
             bias = getattr(mod, "bias", None)
-            bias = bias if (bias is not None) else None
+            if bias is not None:
+                bias = bias
+            else:
+                bias = None
             new = LRQATLinear(
                 w,
                 bias,
@@ -417,7 +429,10 @@ def inject_lrqat_adapters(
 
     if verbose:
         n_train = sum(p.numel() for p in trainable)
-        band = f"layers[{lo},{hi})" if layer_range else "all-layers"
+        if layer_range:
+            band = f"layers[{lo},{hi})"
+        else:
+            band = "all-layers"
         print(
             f"  Injected {len(injected)} LRQATLinear adapters "
             f"(n_bits={n_bits}, group_size={group_size}, rank={rank}, alpha={alpha}, band={band})"
@@ -464,7 +479,10 @@ def closed_form_all(injected, get_teacher_weight, rank = None, verbose = True):
     for m in injected:
         m.closed_form_fill(get_teacher_weight(m), rank = rank)
     if verbose:
-        used_r = rank if rank is not None else injected[0].rank
+        if rank is not None:
+            used_r = rank
+        else:
+            used_r = injected[0].rank
         print(
             f"  Closed-form filled {len(injected)} adapters "
             f"(top-{used_r} SVD residual, fused into INT-{injected[0].n_bits} grid)"
@@ -501,6 +519,15 @@ def activation_aware_fill(injected, student, teacher, calib_blocks, device,
     t_inner = get_inner(teacher)
 
     def _teacher_mod(m):
+        """
+        Find the teacher projection module matching an injected student adapter.
+
+        Inputs:
+            - m (LRQATLinear): injected student adapter (carries _lrqat_layer / _lrqat_proj)
+
+        Outputs:
+            - sub (nn.Module): the teacher's projection module at the same layer and path
+        """
         sub = t_inner.layers[m._lrqat_layer]
         for part in m._lrqat_proj.split("."):
             sub = getattr(sub, part)
@@ -514,18 +541,45 @@ def activation_aware_fill(injected, student, teacher, calib_blocks, device,
     xcache = {}                           # id(inj) -> this block's flattened input
 
     def s_pre_hook(mod, args):
+        """
+        Student forward pre-hook: cache the adapter's flattened fp32 input.
+
+        Inputs:
+            - mod (LRQATLinear): student adapter being called
+            - args (tuple): positional forward inputs (args[0] is the activation)
+
+        Outputs:
+            - None
+        """
         x = args[0]
         xcache[id(mod)] = x.detach().reshape(-1, x.shape[-1]).float()
 
     def t_out_hook(mod, args, out):
+        """
+        Teacher forward hook: accumulate the A / B moments for the paired adapter.
+
+        Inputs:
+            - mod (nn.Module): teacher projection module being called
+            - args (tuple): positional forward inputs (unused)
+            - out (torch.Tensor): teacher projection output
+
+        Outputs:
+            - None
+        """
         inj = tmod_to_inj[mod]
         if id(inj) not in xcache:
             return
         y = out.detach().reshape(-1, out.shape[-1]).float()
         x = xcache[id(inj)]
         aa, bb = x.transpose(0, 1) @ x, y.transpose(0, 1) @ x
-        A[id(inj)] = aa if A[id(inj)] is None else A[id(inj)] + aa
-        B[id(inj)] = bb if B[id(inj)] is None else B[id(inj)] + bb
+        if A[id(inj)] is None:
+            A[id(inj)] = aa
+        else:
+            A[id(inj)] = A[id(inj)] + aa
+        if B[id(inj)] is None:
+            B[id(inj)] = bb
+        else:
+            B[id(inj)] = B[id(inj)] + bb
 
     s_handles = [m.register_forward_pre_hook(s_pre_hook) for m in injected]
     t_handles = [tm.register_forward_hook(t_out_hook) for tm in tmod_to_inj]
