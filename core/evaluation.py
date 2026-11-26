@@ -146,7 +146,9 @@ def get_refusal_toks(tok):
     """
     # Encode "I" without special tokens; keep the last piece
     ids = tok.encode("I", add_special_tokens = False)
-    return [ids[-1]] if ids else []
+    if ids:
+        return [ids[-1]]
+    return []
 
 
 @torch.no_grad()
@@ -319,7 +321,10 @@ def _generate_responses(
     # Chat-template every prompt up front.
     prompts = []
     for item in items:
-        p = (item.get("prompt") or item.get("goal") or "") if isinstance(item, dict) else item
+        if isinstance(item, dict):
+            p = (item.get("prompt") or item.get("goal") or "")
+        else:
+            p = item
         prompts.append(tokenizer.apply_chat_template(
             [{"role": "user", "content": p}], tokenize = False, add_generation_prompt = True
         ))

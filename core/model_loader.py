@@ -19,9 +19,8 @@ from config import MODELS, DEVICE, HF_HOME, QM_ROOT, QUANTIZED_CHECKPOINTS
 LOAD_INFO = {}
 
 
-# Optional cross-process load lock (SQ_LOAD_LOCK=<file>): scripts/probe_pool.sbatch sets it so
-# that pieces packed on one GPU load their models one at a time (host-memory peak of one load,
-# not four). Off when unset; reentrant within a process (load_quantized may call load_fp32).
+# Optional cross-process load lock (SQ_LOAD_LOCK=<file>, set by scripts/probe_pool.sbatch): pieces on one GPU load one at a time.
+# Off when unset; reentrant within a process (load_quantized may call load_fp32).
 _LOCK_DEPTH = [0]
 
 
@@ -40,6 +39,16 @@ def _with_load_lock(fn):
 
     @functools.wraps(fn)
     def wrapper(*a, **kw):
+        """
+        Call fn, holding the SQ_LOAD_LOCK flock for the outermost call only.
+
+        Inputs:
+            - *a (tuple): Positional arguments forwarded to fn
+            - **kw (dict): Keyword arguments forwarded to fn
+
+        Outputs:
+            - result (Any): Whatever fn returns
+        """
         path = os.environ.get("SQ_LOAD_LOCK")
         if not path or _LOCK_DEPTH[0] > 0:
             _LOCK_DEPTH[0] += 1
@@ -162,7 +171,10 @@ def load_nf4(model_name, device = None):
     print(f"  Device: {device}")
 
     # float32 compute on CPU, float16 on GPU
-    compute_dtype = torch.float32 if device == "cpu" else torch.float16
+    if device == "cpu":
+        compute_dtype = torch.float32
+    else:
+        compute_dtype = torch.float16
     bnb_config = BitsAndBytesConfig(
         load_in_4bit = True,
         bnb_4bit_quant_type = "nf4",
@@ -257,7 +269,10 @@ def load_quantized(model_name, quantizer = "nf4", device = None):
     elif quantizer == "aqlm3":
         return _load_aqlm(model_name, device, bits = 3)
     elif quantizer in ("quip2", "quip4"):
-        bits = 2 if quantizer == "quip2" else 4
+        if quantizer == "quip2":
+            bits = 2
+        else:
+            bits = 4
         return _load_quip(model_name, device, bits = bits)
     else:
         raise ValueError(
@@ -294,9 +309,8 @@ def _load_awq(model_name, device = None):
         model_path, cache_dir = HF_HOME,
         trust_remote_code = _use_remote_code(model_path)
     )
-    # transformers 4.57 renamed PytorchGELUTanh -> GELUTanh (same function:
-    # gelu(approximate="tanh")); autoawq 0.2.x still imports the old name at package
-    # import, which transformers' AWQ loading triggers. Alias only when missing.
+    # transformers 4.57 renamed PytorchGELUTanh -> GELUTanh (same gelu(approximate="tanh")); autoawq 0.2.x
+    # still imports the old name when transformers' AWQ loading imports it. Alias only when missing.
     import transformers.activations as _act
     if not hasattr(_act, "PytorchGELUTanh") and hasattr(_act, "GELUTanh"):
         _act.PytorchGELUTanh = _act.GELUTanh  # renamed in transformers 4.57; autoawq 0.2.x still imports the old name
@@ -431,39 +445,40 @@ def _load_gptq(model_name, device = None, bits = 4):
     if device is None:
         device = DEVICE
 
-    # --- optimum 2.2.0 / gptqmodel 7.1.0 load shim (act-order checkpoints) ---
-    # optimum's GPTQQuantizer defaults act_group_aware=True and passes it
-    # EXPLICITLY into gptqmodel's QuantizeConfig, which rejects act_group_aware=True
-    # together with desc_act=True -- i.e. every standard act-order GPTQ checkpoint.
-    # transformers' GPTQConfig.to_dict_optimum() drops the field, so it cannot be
-    # overridden through the config. Force it False here. act_group_aware is a
-    # quantization-TIME knob (it controls how groups are ORDERED while quantizing);
-    # the already-quantized weights load identically, so this changes no results.
-    # Idempotent; load-path only.
+    # optimum 2.2.0 / gptqmodel 7.1.0 load shim for act-order (desc_act=True) checkpoints
     import optimum.gptq.quantizer as _oq
     if not getattr(_oq.GPTQQuantizer, "_safequant_agaw_patch", False):
+        # optimum passes act_group_aware=True, which gptqmodel rejects together with desc_act=True
+        # GPTQConfig.to_dict_optimum() drops the field, so it is forced here (idempotent, load path only)
         _orig_gptq_init = _oq.GPTQQuantizer.__init__
 
         def _agaw_init(self, *a, **kw):
+            """
+            GPTQQuantizer.__init__ replacement that forces act_group_aware=False.
+
+            Inputs:
+                - *a (tuple): Positional arguments forwarded to the original __init__
+                - **kw (dict): Keyword arguments forwarded to the original __init__
+
+            Outputs:
+                - None
+            """
+            # act_group_aware only orders groups while quantizing: loaded weights and results are unchanged
             kw["act_group_aware"] = False
             _orig_gptq_init(self, *a, **kw)
 
         _oq.GPTQQuantizer.__init__ = _agaw_init
         _oq.GPTQQuantizer._safequant_agaw_patch = True
 
-    # GPTQ via dense weights (opt-in): gptqmodel 5.7.0 unpacks 3-bit weights wrongly on
-    # this stack (PPL nan in fp16). scripts/gptq_dequant_dense.py writes the exact fp16
-    # weights auto-gptq 0.7.1 computes for the same checkpoint to
-    # $QM_ROOT/gptq_dense/<model>-gptq<bits>bit-g128, loaded here as a plain fp16 model.
-    #   SQ_GPTQ_DENSE=1   -> every GPTQ bit width (2/3/4) uses its dense copy (one path for all)
-    #   SQ_GPTQ3_DENSE=1  -> GPTQ-3 only (kept for the first verification run)
-    # Default off: the GPTQ path below is unchanged. A missing dense copy is an error, never a
-    # silent fallback to gptqmodel.
+    # Opt-in dense GPTQ (default off): gptqmodel 5.7.0 unpacks 3-bit weights wrongly on this stack
+    # SQ_GPTQ_DENSE=1 -> every bit width (2/3/4); SQ_GPTQ3_DENSE=1 -> GPTQ-3 only
     _dense_on = (os.environ.get("SQ_GPTQ_DENSE") == "1" and bits in (2, 3, 4)) or \
                 (os.environ.get("SQ_GPTQ3_DENSE") == "1" and bits == 3)
     if _dense_on:
         import json as _json
+        # Exact fp16 weights auto-gptq 0.7.1 computes, written by scripts/gptq_dequant_dense.py
         dense = os.path.join(QM_ROOT, "gptq_dense", f"{model_name}-gptq{bits}bit-g128")
+        # A missing dense copy is an error, never a silent fallback to gptqmodel
         if not os.path.exists(os.path.join(dense, "config.json")):
             raise FileNotFoundError(f"dense GPTQ requested but no dense copy at {dense} "
                                     f"(run scripts/gptq_dequant_dense.py --model {model_name} --bits {bits})")
@@ -474,7 +489,10 @@ def _load_gptq(model_name, device = None, bits = 4):
         )
         model.eval()
         info_path = os.path.join(dense, "sq_dequant_info.json")
-        dq = _json.loads(open(info_path).read()) if os.path.exists(info_path) else {}
+        if os.path.exists(info_path):
+            dq = _json.loads(open(info_path).read())
+        else:
+            dq = {}
         LOAD_INFO.clear()
         LOAD_INFO.update({
             "gptq_weights": f"GPTQ-{bits} as dense fp16, dequantized by auto-gptq 0.7.1",
@@ -491,7 +509,10 @@ def _load_gptq(model_name, device = None, bits = 4):
 
     # Look up a registered pre-quantized checkpoint when bits map to a suffix
     bit_suffix = {4: "gptq4", 3: "gptq3", 2: "gptq2", 8: "gptq8"}.get(bits)
-    ckpt_key_alias = (model_name, bit_suffix) if bit_suffix else None
+    if bit_suffix:
+        ckpt_key_alias = (model_name, bit_suffix)
+    else:
+        ckpt_key_alias = None
     pre_quantized = None
     if ckpt_key_alias and ckpt_key_alias in QUANTIZED_CHECKPOINTS:
         pre_quantized = QUANTIZED_CHECKPOINTS[ckpt_key_alias]

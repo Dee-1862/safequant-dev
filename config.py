@@ -11,7 +11,15 @@ RESULTS_DIR = os.path.join(PROJECT_ROOT, "results")
 
 # -- .env + paths -------------------------------------------------------------
 def _load_dotenv():
-    """Load .env from the repo root (never overrides variables already set in the shell)."""
+    """
+    Load .env from the repo root (never overrides variables already set in the shell).
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     path = os.path.join(PROJECT_ROOT, ".env")
     if not os.path.isfile(path):
         return
@@ -47,15 +55,12 @@ os.environ.setdefault("TRANSFORMERS_CACHE", HF_HOME)
 os.environ.setdefault("HF_DATASETS_CACHE", os.path.join(HF_HOME, "datasets"))
 os.environ.setdefault("QM_ROOT", QM_ROOT)
 
-# Consolidated local checkpoint tree:
-#   <_QM>/base/<alias>/  <_QM>/awq/<alias>/  <_QM>/aqlm/<alias>/
-#   <_QM>/gptq/<alias>-gptq<bits>bit-g128/   (self-generated GPTQ)
+# Local checkpoint tree: <_QM>/{base,awq,aqlm}/<alias>/ and <_QM>/gptq/<alias>-gptq<bits>bit-g128/ (self-generated GPTQ).
 # Populated by scripts/fetch_checkpoints.sh + scripts/quantize_gptq.py.
 _QM = QM_ROOT
 
 # -- Models -------------------------------------------------------------------
-# Short aliases -> HuggingFace model IDs.
-# Any HF model ID can also be passed directly (no alias needed).
+# Short aliases -> HuggingFace model IDs; any HF model ID can also be passed directly (no alias needed).
 MODELS = {
     # Qwen2.5 series (primary research models)
     "qwen0.5b": "Qwen/Qwen2.5-0.5B-Instruct",
@@ -85,13 +90,10 @@ MODELS = {
     "phi3": "microsoft/Phi-3-mini-4k-instruct",
 }
 
-# FP-base revision pins. Some HF repos updated their WEIGHTS after a pre-quantized
-# checkpoint was made, so HEAD no longer matches the quantizer's source weights.
-# Pin the FP base to the revision the AQLM checkpoint was quantized from, else the
-# read/write restoration injects mismatched weights (both_restored != FP32).
-#   phi3: AQLM created 2024-05-29; microsoft updated weights on 2024-07-01
-#         ("Update model #77"). ff07dc01 (2024-06-11) is the last original-weight commit.
+# FP-base revision pins: some HF repos updated their WEIGHTS after the pre-quantized checkpoint was made,
+# so pin the FP base to the AQLM source revision, else restoration mixes weights (both_restored != FP32).
 MODEL_REVISIONS = {
+    # phi3: AQLM made 2024-05-29, weights updated 2024-07-01; ff07dc01 (2024-06-11) is the last original commit
     "phi3": "ff07dc01615f8113924aed013115ab2abd32115b",
 }
 
@@ -115,11 +117,8 @@ QUANTIZED_CHECKPOINTS = {
     # Gemma 7B (Gemma-1 generation)
     ("gemma7b", "gptq4"):  "TechxGenus/gemma-7b-it-GPTQ",
     ("gemma7b", "awq"):    "casperhansen/gemma-7b-it-awq",
-    # Llama-3.1-8B-Instruct GPTQ: self-generated via scripts/quantize_gptq.py using
-    # AutoGPTQ (bits/group 128, desc_act, sym, damp 0.1, WikiText-2 calib n=128 x 2048,
-    # seed 42 via scripts/quantize_gptq.sbatch -- the hugging-quants recipe). AutoGPTQ (not gptqmodel) makes gptq4
-    # match the literature (cos >0.97); gptq3/gptq2 give the low-bit degradation
-    # curve under the SAME recipe. See docs/MODELS_QUANTIZATION.md.
+    # Llama-3.1-8B GPTQ: self-generated with AutoGPTQ (hugging-quants recipe: g128, desc_act, sym, damp 0.1,
+    # WikiText-2 n=128 x 2048, seed 42); gptq4 matches the literature, gptq3/2 = low-bit curve. See docs/MODELS_QUANTIZATION.md.
     ("llama7b", "gptq4"):  f"{_QM}/gptq/llama7b-gptq4bit-g128",
     ("llama7b", "gptq3"):  f"{_QM}/gptq/llama7b-gptq3bit-g128",
     ("llama7b", "gptq2"):  f"{_QM}/gptq/llama7b-gptq2bit-g128",
@@ -159,8 +158,14 @@ QUANTIZED_CHECKPOINTS = {
 }
 
 # fall back to cpu if no gpu is available
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-DTYPE = torch.float16 if DEVICE == "cuda" else torch.float32
+if torch.cuda.is_available():
+    DEVICE = "cuda"
+else:
+    DEVICE = "cpu"
+if DEVICE == "cuda":
+    DTYPE = torch.float16
+else:
+    DTYPE = torch.float32
 
 # how many prompts to use at each stage (SafeQuant v2: n=1000 for both ASR and ARC)
 N_TRAIN = 128         # used for direction extraction (Arditi protocol)

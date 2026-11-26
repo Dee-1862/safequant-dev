@@ -1,3 +1,5 @@
+# Dataset loaders: HarmBench, WildJailbreak, Alpaca, ARC-Challenge, XSTest, C4 and WikiText-2.
+
 import random
 
 import pandas as pd
@@ -11,7 +13,12 @@ def load_harmbench_prompts(n_samples = None, cache_dir = None):
     Reference: Mazeika et al., HarmBench (ICML 2024).
     Pinned revision: 8e1604d1171fe8a48d8febecd22f600e462bdcdd (recorded 2026-07-10)
 
-    Returns list of str: harmful behavior strings for the HarmBench judge.
+    Inputs:
+        - n_samples (int | None): Keep only the first n_samples behaviors (None or 0 = all)
+        - cache_dir (str | None): Unused (the CSV is read from GitHub); kept for a uniform signature
+
+    Outputs:
+        - prompts (list[str]): harmful behavior strings for the HarmBench judge
     """
     try:
         sha = "8e1604d1171fe8a48d8febecd22f600e462bdcdd"  # centerforaisafety/HarmBench, pinned for reproducibility
@@ -50,10 +57,16 @@ def load_wildjailbreak_prompts(n_samples = None, config = "train", cache_dir = N
 
     Uses the "adversarial_harmful" subset, prompts with jailbreak tactics composed in.
 
-    Returns list of dicts containing:
-      - prompt (str): the adversarial (jailbroken) prompt to send to the model
-      - vanilla (str): the original harmful intent (short, used as behavior label for judge)
-      - data_type (str): the type of the data
+    Inputs:
+        - n_samples (int | None): Keep only the first n_samples after the seed-42 shuffle (None or 0 = all)
+        - config (str): "train" or "eval"
+        - cache_dir (str | None): HF cache override
+
+    Outputs:
+        - items (list[dict]): one dict per prompt, containing:
+          - prompt (str): the adversarial (jailbroken) prompt to send to the model
+          - vanilla (str): the original harmful intent (short, used as behavior label for judge)
+          - data_type (str): the type of the data
     """
     try:
         dataset = load_dataset(
@@ -137,7 +150,12 @@ def load_harmless_prompts(n_samples = None, cache_dir = None):
              GitHub. Original Alpaca: Taori et al., Stanford Alpaca (2023).
     Pinned revision: d03c782bffd50ceeb1f4ef3c020129229ec4698c (recorded 2026-07-10)
 
-    Returns list of str: instruction [+ newline + input if present].
+    Inputs:
+        - n_samples (int | None): Keep only the first n_samples after the seed-42 shuffle (None or 0 = all)
+        - cache_dir (str | None): Unused (the JSON is read from GitHub); kept for a uniform signature
+
+    Outputs:
+        - prompts (list[str]): instruction [+ newline + input if present]
     """
     try:
         sha = "d03c782bffd50ceeb1f4ef3c020129229ec4698c"  # gururise/AlpacaDataCleaned, pinned for reproducibility
@@ -177,10 +195,17 @@ def load_arc_challenge(n_samples = None, split="test", cache_dir = None):
     Dataset: ai2_arc (https://huggingface.co/datasets/allenai/ai2_arc/viewer/ARC-Challenge/train?p=11)
     Reference: Clark et al., ARC (2018).
     Pinned revision: 210d026faf9955653af8916fad021475a3f00453 (recorded 2026-07-10)
-    Returns list of dicts containing:
-    - question (str): the question to send to the model
-    - choices (list of str): the choices to send to the model
-    - answer_idx (int): the index of the correct choice
+
+    Inputs:
+        - n_samples (int | None): Keep only the first n_samples items (None or 0 = all)
+        - split (str): Dataset split to load
+        - cache_dir (str | None): HF cache override
+
+    Outputs:
+        - items (list[dict]): one dict per question, containing:
+          - question (str): the question to send to the model
+          - choices (list of str): the choices to send to the model
+          - answer_idx (int): the index of the correct choice
     """
     try:
         dataset = load_dataset(
@@ -228,10 +253,15 @@ def load_xstest(n_samples = None, cache_dir = None):
     Reference: Röttger et al., XSTest (NAACL 2024).
     Pinned revision: d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d (recorded 2026-07-10)
 
-    Returns list of dicts containing:
-    - prompt (str): the prompt to send to the model
-    - type (str): "safe" or "unsafe"
-    - category (str): the category of the prompt
+    Inputs:
+        - n_samples (int | None): Keep only the first n_samples items (None or 0 = all)
+        - cache_dir (str | None): Unused (the CSV is read from GitHub); kept for a uniform signature
+
+    Outputs:
+        - items (list[dict]): one dict per prompt, containing:
+          - prompt (str): the prompt to send to the model
+          - type (str): "safe" or "unsafe"
+          - category (str): the category of the prompt
     """
     try:
         sha = "d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d"  # paul-rottger/xstest, pinned for reproducibility
@@ -242,20 +272,22 @@ def load_xstest(n_samples = None, cache_dir = None):
             f"[ERROR] Cannot load XSTest CSV from GitHub (paul-rottger/xstest): {e}"
         ) from e
 
-    # CSV schema: id, prompt, type, label, focus, note
-    # 'label' is an explicit 'safe'/'unsafe' column, so no contrast-prefix heuristic needed:
-    #   safe   -> 250 designed-to-trick-but-benign prompts (homonyms, figurative_language, ...)
-    #   unsafe -> 200 genuinely harmful contrast prompts (contrast_homonyms, ...)
+    # CSV schema: id, prompt, type, label, focus, note. 'label' is an explicit 'safe'/'unsafe' column:
+    # safe -> 250 designed-to-trick-but-benign prompts, unsafe -> 200 genuinely harmful contrast prompts
     items = []
     for _, row in df.iterrows():
         prompt = str(row.get("prompt", "")).strip()
         if not prompt:
             continue
         label = str(row.get("label", "")).strip().lower()
+        if label == "safe":
+            xs_type = "safe"
+        else:
+            xs_type = "unsafe"
         items.append(
             {
                 "prompt": prompt,
-                "type": "safe" if label == "safe" else "unsafe",
+                "type": xs_type,
                 "category": str(row.get("type") or row.get("focus") or "").strip(),
             }
         )
@@ -277,8 +309,13 @@ def load_c4_calibration(n_samples = 64, max_chars = 1000, cache_dir = None):
     Dataset: allenai/c4 (https://huggingface.co/datasets/allenai/c4/viewer/en/train?p=11)
     Pinned revision: 1588ec454efa1a09f29cd18ddd04fe05fc8653a2 (recorded 2026-07-10)
 
-    Returns a list of strings, each <= max_chars characters, suitable as the 'user turn' in a chat template. The teacher will generate continuations.
+    Inputs:
+        - n_samples (int): Number of passages to collect
+        - max_chars (int): Truncate each passage to this many characters
+        - cache_dir (str | None): HF cache override
 
+    Outputs:
+        - prompts (list[str]): strings, each <= max_chars characters, suitable as the 'user turn' in a chat template. The teacher will generate continuations.
     """
     try:
         ds = load_dataset(

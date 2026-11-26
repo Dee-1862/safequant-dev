@@ -16,7 +16,10 @@ def get_inner(model):
         - inner (torch.nn.Module): Module exposing .layers
     """
     # Peel one .model if present
-    inner = model.model if hasattr(model, "model") else model
+    if hasattr(model, "model"):
+        inner = model.model
+    else:
+        inner = model
 
     # Some wrappers nest another .model that owns .layers
     if hasattr(inner, "model") and hasattr(inner.model, "layers"):
@@ -116,7 +119,10 @@ def extract_last_token_residuals(
             Outputs:
                 - None
             """
-            r = output[0] if isinstance(output, (tuple, list)) else output
+            if isinstance(output, (tuple, list)):
+                r = output[0]
+            else:
+                r = output
             if r.dim() == 3:
                 buf[layer_idx] = r[:, token_pos, :].detach().cpu().float().squeeze(0)
 

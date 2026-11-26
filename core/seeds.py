@@ -6,10 +6,8 @@ import random as _python_random
 import numpy as np
 import torch
 
-# THE SEED. Do not change. Every script in SafeQuant v2 uses this single value.
-# If you ever need to vary the seed (example: to estimate variance), pass the variant
-# explicitly via the script's --seed argument.
-# Never change DEFAULT_SEED itself, as that would invalidate all reproductions.
+# THE SEED. Do not change: every script in SafeQuant v2 uses it, and changing it invalidates all reproductions.
+# To vary the seed (example: to estimate variance), pass the variant explicitly via the script's --seed argument.
 
 DEFAULT_SEED = 42
 

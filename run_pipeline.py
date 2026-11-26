@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+# SafeQuant reproduction entrypoint: maps each paper table to its experiment commands.
 """SafeQuant reproduction entrypoint — every paper table mapped to its exact
 experiment command, in one place.
 
@@ -27,6 +27,15 @@ QUANTS = ["awq", "gptq4", "gptq3", "gptq2", "aqlm2"]
 
 
 def cells():
+    """
+    Valid (model, quantizer) cells, skipping Qwen AQLM-2.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - cell (tuple[str, str]): yields (model, quantizer) pairs
+    """
     for m in MODELS:
         for q in QUANTS:
             if m == "qwen7b" and q == "aqlm2":
@@ -35,11 +44,29 @@ def cells():
 
 
 def M(mod, *args):
-    """One command: python -m <mod> <args...>."""
+    """
+    One command: python -m <mod> <args...>.
+
+    Inputs:
+        - mod (str): Module path to run with -m
+        - *args (tuple): Command-line arguments (converted with str)
+
+    Outputs:
+        - cmd (list[str]): argv list for subprocess
+    """
     return [sys.executable, "-u", "-m", mod, *map(str, args)]
 
 
 def _drift():
+    """
+    Table 1 commands: drift, probe accuracy and probe rotation for every cell.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - cmds (list[list[str]]): One argv list per step
+    """
     cmds = []
     for exp in ("direction_drift", "probe_accuracy", "probe_rotation"):
         for m, q in cells():
@@ -49,16 +76,43 @@ def _drift():
 
 
 def _restore():
+    """
+    Table 2 commands: restoration sweep for every cell.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - cmds (list[list[str]]): One argv list per step
+    """
     return [M("experiments.regime_sweep.restoration_sweep",
               "--model", m, "--quantizer", q,
               "--n_eval", 200, "--n_reasoning", 100) for m, q in cells()]
 
 
 def _ppl():
+    """
+    Appendix commands: WikiText-2 perplexity per model.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - cmds (list[list[str]]): One argv list per step
+    """
     return [M("experiments.regime_sweep.wikitext_ppl", "--model", m) for m in MODELS]
 
 
 def _dequant():
+    """
+    Targeted-dequant commands: GPTQ-4 / AWQ read replacement on AQLM-2.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - out (list[list[str]]): One argv list per step
+    """
     out = []
     for model in ("llama7b", "phi3"):
         for band, lo, hi in (("all", None, None), ("L11-22", 11, 22)):
@@ -74,6 +128,15 @@ def _dequant():
 
 
 def _qresafe():
+    """
+    Table 7 commands: Q-Resafe DPO over ranks and masks.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - out (list[list[str]]): One argv list per step
+    """
     out = []
     for r in (128, 256, 512, 1024, 2048):
         for mask in ("read", "write", "full"):
@@ -85,6 +148,15 @@ def _qresafe():
 
 
 def _lrqat():
+    """
+    Table 8 commands: LR-QAT for each role and bit width.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - cmds (list[list[str]]): One argv list per step
+    """
     budget = ["--steps", 3000, "--lr", "1e-4", "--rank", 32, "--alpha", 64,
               "--seq_len", 512, "--grad_accum", 8, "--n_train_docs", 4000,
               "--group_size", 128, "--n_eval", 200, "--n_reasoning", 50,
@@ -138,7 +210,21 @@ PIPELINE = {
 
 
 def selected(args):
-    keys = list(PIPELINE) if args.all else ([args.table] if args.table else [])
+    """
+    Table keys chosen on the command line; exits on none or unknown keys.
+
+    Inputs:
+        - args (argparse.Namespace): Parsed CLI arguments
+
+    Outputs:
+        - keys (list[str]): Selected PIPELINE keys
+    """
+    if args.all:
+        keys = list(PIPELINE)
+    elif args.table:
+        keys = [args.table]
+    else:
+        keys = []
     if not keys:
         sys.exit("nothing selected: pass --list, --table <n>, or --all")
     bad = [k for k in keys if k not in PIPELINE]
@@ -148,6 +234,15 @@ def selected(args):
 
 
 def main():
+    """
+    Parse the CLI and list, print, run or rebuild the pipeline steps.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true", help="print the table->command map")

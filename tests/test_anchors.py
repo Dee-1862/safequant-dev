@@ -1,3 +1,4 @@
+# Regression tests: compare published-run metrics against frozen anchor values.
 """Regression anchors: frozen metrics from published runs.
 
 Compares live output JSONs (or core function outputs after refactor) against
@@ -15,6 +16,15 @@ TOL = 1e-6
 
 
 def _load_output(rel_path: str) -> dict:
+    """
+    Load an output JSON, falling back to the outputs/ claim-folder layout; skip the test if missing.
+
+    Inputs:
+        - rel_path (str): Output path relative to the repo root
+
+    Outputs:
+        - data (dict): Parsed JSON contents
+    """
     path = ROOT / rel_path
     if not path.exists():
         # After output mirror migration, try claim-folder layout.
@@ -26,6 +36,15 @@ def _load_output(rel_path: str) -> dict:
 
 
 def test_direction_drift_cos_sim_median():
+    """
+    Direction-drift cos_sim_median matches its frozen anchor.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     anchor = ANCHORS["direction_drift"]
     data = _load_output(anchor["source"])
     got = data["summary"]["cos_sim_median"]
@@ -35,6 +54,15 @@ def test_direction_drift_cos_sim_median():
 
 
 def test_probe_accuracy_min_acc():
+    """
+    Probe-accuracy quant/fp32 min accuracies match their frozen anchors.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     anchor = ANCHORS["probe_accuracy"]
     data = _load_output(anchor["source"])
     got_q = data["summary"]["quant_min_acc"]
@@ -44,7 +72,15 @@ def test_probe_accuracy_min_acc():
 
 
 def test_core_directions_compute_r_hat_stable():
-    """Smoke test that core directions module imports and runs."""
+    """
+    Smoke test that core directions module imports and runs.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     import importlib.util
     import torch
 
@@ -65,6 +101,15 @@ def test_core_directions_compute_r_hat_stable():
 
 
 def test_manifest_result_path():
+    """
+    manifest.result_path maps run configs to the expected outputs/ paths.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     import importlib.util
     import sys
 

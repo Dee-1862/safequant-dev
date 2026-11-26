@@ -1,3 +1,4 @@
+# Render the experiment-log and paper-plan markdown files to PDF.
 """Generate PDFs from markdown files using reportlab."""
 import re
 import sys
@@ -46,7 +47,15 @@ TABLE_STYLE = TableStyle([
 
 
 def fmt(text):
-    """Markdown inline formatting to reportlab tags."""
+    """
+    Markdown inline formatting to reportlab tags.
+
+    Inputs:
+        - text (str): Markdown text
+
+    Outputs:
+        - text (str): Escaped text with reportlab <b>/<i>/<font> tags
+    """
     text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
     text = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', text)
     text = re.sub(r'\*(.+?)\*', r'<i>\1</i>', text)
@@ -55,22 +64,49 @@ def fmt(text):
 
 
 def is_separator_row(line):
-    """Check if a pipe-delimited line is a --- separator row."""
+    """
+    Check if a pipe-delimited line is a --- separator row.
+
+    Inputs:
+        - line (str): Markdown table line
+
+    Outputs:
+        - is_sep (bool): True for a separator row
+    """
     return bool(re.match(r'^\s*\|[\s\-:|]+\|\s*$', line))
 
 
 def parse_table_row(line):
-    """Extract cells from a pipe-delimited row."""
+    """
+    Extract cells from a pipe-delimited row.
+
+    Inputs:
+        - line (str): Markdown table line
+
+    Outputs:
+        - cells (list[str]): Stripped cell texts
+    """
     return [c.strip() for c in line.strip().strip('|').split('|')]
 
 
 def build_table(rows):
-    """Build a reportlab Table from row data (first row = header)."""
+    """
+    Build a reportlab Table from row data (first row = header).
+
+    Inputs:
+        - rows (list[list[str]]): Table rows; short rows are padded in place
+
+    Outputs:
+        - t (Table): Styled reportlab table
+    """
     avail = W - 2 * MARGIN
     ncols = len(rows[0])
     data = []
     for ri, row in enumerate(rows):
-        st = styles['CellBold'] if ri == 0 else styles['Cell']
+        if ri == 0:
+            st = styles['CellBold']
+        else:
+            st = styles['Cell']
         # Pad row if needed
         while len(row) < ncols:
             row.append('')
@@ -85,6 +121,15 @@ def build_table(rows):
 
 
 def parse(text):
+    """
+    Convert markdown text into a list of reportlab flowables.
+
+    Inputs:
+        - text (str): Markdown document
+
+    Outputs:
+        - elements (list): Paragraphs, tables, code blocks and spacers
+    """
     lines = text.split('\n')
     elements = []
     i = 0
@@ -184,6 +229,16 @@ def parse(text):
 
 
 def convert(md_path, pdf_path):
+    """
+    Render one markdown file to a PDF file.
+
+    Inputs:
+        - md_path (str): Input markdown path
+        - pdf_path (str): Output PDF path
+
+    Outputs:
+        - None
+    """
     md = open(md_path, encoding='utf-8').read()
     doc = SimpleDocTemplate(
         pdf_path, pagesize=A4,

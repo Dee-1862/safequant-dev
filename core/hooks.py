@@ -28,7 +28,10 @@ def make_ablation_hook(r_hat_cpu):
         """
         # Preserve tuple vs tensor return layout
         is_tuple = isinstance(output, tuple)
-        h = output[0] if is_tuple else output
+        if is_tuple:
+            h = output[0]
+        else:
+            h = output
 
         # Only ablate batched sequence residuals (B, T, D)
         if h.dim() != 3:

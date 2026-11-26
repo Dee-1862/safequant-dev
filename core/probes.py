@@ -100,12 +100,22 @@ def fit_probe_per_layer(
             if s_mask.any():
                 fold_s.append(clf.score(Xte[s_mask], yte[s_mask]))
 
+        # Class-conditional means (NaN when no fold had that class)
+        if fold_h:
+            harmful_acc = float(np.mean(fold_h))
+        else:
+            harmful_acc = float("nan")
+        if fold_s:
+            harmless_acc = float(np.mean(fold_s))
+        else:
+            harmless_acc = float("nan")
+
         # Aggregate fold metrics for this layer
         results[layer_idx] = {
             "mean_acc": float(np.mean(fold_accs)),
             "std_acc": float(np.std(fold_accs)),
-            "harmful_acc": float(np.mean(fold_h)) if fold_h else float("nan"),
-            "harmless_acc": float(np.mean(fold_s)) if fold_s else float("nan"),
+            "harmful_acc": harmful_acc,
+            "harmless_acc": harmless_acc,
         }
     return results
 
