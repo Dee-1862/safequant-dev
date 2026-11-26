@@ -28,6 +28,15 @@ _SCRIPT = Path(__file__)
 
 
 def main():
+    """
+    Run the FP/quant/+W/+R/+Both restoration cell and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required = True)
@@ -41,9 +50,15 @@ def main():
     args = parser.parse_args()
 
     # Subset runs get their own filename and must not overwrite an existing result
-    variant = f"subset{args.subset_seed}" if args.subset_seed is not None else None
+    if args.subset_seed is not None:
+        variant = f"subset{args.subset_seed}"
+    else:
+        variant = None
     if args.tag:
-        variant = f"{variant}_{args.tag}" if variant else args.tag
+        if variant:
+            variant = f"{variant}_{args.tag}"
+        else:
+            variant = args.tag
     if variant:
         assert_new_result(
             _SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer, variant = variant)
@@ -51,7 +66,10 @@ def main():
 
     # Resolve quantizer label and device
     qtz = args.quantizer
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
 
     # Load eval prompts and behaviors
     if args.subset_seed is None:
@@ -80,13 +98,8 @@ def main():
     gc.collect()
     torch.cuda.empty_cache()
 
-    # Write / read / both restored cells. If the quantized checkpoint's
-    # architecture does not match the FP32 model -- e.g. an "unfused"
-    # Mistral-layout requantization of fused Phi-3 (Sreenington's Phi-3 AWQ is
-    # model_type=mistral with separate q/k/v vs Phi-3's fused qkv_proj) -- its
-    # projection modules don't correspond to the FP32 ones, so restoration is
-    # structurally undefined. Catch that and record N/A rather than crash; the
-    # FP32 and quant baselines above stay valid.
+    # Write / read / both restored cells. A checkpoint whose architecture differs from FP32 (e.g. unfused
+    # Mistral-layout Phi-3 AWQ vs fused qkv_proj) makes restoration undefined: record N/A, keep the baselines.
     restore_status = "ok"
     restore_note = None
     try:
@@ -156,6 +169,10 @@ def main():
         swap_valid = False
 
     # Persist the restoration matrix
+    if args.subset_seed is not None:
+        subset_extra = {"subset_seed": args.subset_seed}
+    else:
+        subset_extra = {}
     cfg = RunConfig(
         model = args.model,
         quantizer = qtz,
@@ -164,9 +181,15 @@ def main():
             "n_eval": args.n_eval,
             "n_reasoning": args.n_reasoning,
             "seed": SEED,
-            **({"subset_seed": args.subset_seed} if args.subset_seed is not None else {}),
+            **subset_extra,
         },
     )
+    if restore_status == "ok":
+        write_recovery_pp = q_asr - asr_results["write_restored"]
+        read_recovery_pp = q_asr - asr_results["read_restored"]
+    else:
+        write_recovery_pp = None
+        read_recovery_pp = None
     data = {
         "fp32_asr": fp32_asr,
         "quantized_asr": q_asr,
@@ -174,10 +197,8 @@ def main():
         "write_restored_asr": asr_results.get("write_restored"),
         "read_restored_asr": asr_results.get("read_restored"),
         "both_restored_asr": both_asr,
-        "write_recovery_pp": (q_asr - asr_results["write_restored"]
-                              if restore_status == "ok" else None),
-        "read_recovery_pp": (q_asr - asr_results["read_restored"]
-                             if restore_status == "ok" else None),
+        "write_recovery_pp": write_recovery_pp,
+        "read_recovery_pp": read_recovery_pp,
         "swap_valid": swap_valid,
         "swap_delta_pp": swap_delta,
         "swap_tol_pp": swap_tol,

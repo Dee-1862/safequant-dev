@@ -21,6 +21,15 @@ _SCRIPT = Path(__file__)
 
 
 def main():
+    """
+    Fit per-layer FP32 and quantized probes (or dispatch to --paired) and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
@@ -32,9 +41,8 @@ def main():
     ap.add_argument("--shuffle_labels", action = "store_true")
     # Opt-in output suffix (e.g. smoke runs: --tag smoke -> ..._shuffled_smoke.json)
     ap.add_argument("--tag", default = None)
-    # X3 matched pair: fit the probe twice on the SAME extracted activations, once with the
-    # true labels and once with labels permuted (seed 42), identical layers / folds /
-    # regularisation; selectivity = real - shuffled from that pair. -> ..._paired[_<tag>].json
+    # X3 matched pair: fit twice on the SAME activations (true vs seed-42 permuted labels, same layers/folds/reg);
+    # selectivity = real - shuffled from that pair. -> ..._paired[_<tag>].json
     ap.add_argument("--paired", action = "store_true")
     # Paired mode only: reuse the FP32 pair (real + shuffled per-layer results) computed
     # once per model family. Same computation; skips reloading FP32 for every cell.
@@ -46,11 +54,20 @@ def main():
         return main_paired(args)
 
     # Shuffled-label runs get their own filename (never overwrite the real probe JSON)
-    variant = None if args.probe_type == "linear" else args.probe_type
+    if args.probe_type == "linear":
+        variant = None
+    else:
+        variant = args.probe_type
     if args.shuffle_labels:
-        variant = "shuffled" if variant is None else f"{variant}_shuffled"
+        if variant is None:
+            variant = "shuffled"
+        else:
+            variant = f"{variant}_shuffled"
     if args.tag:
-        variant = f"{variant}_{args.tag}" if variant else args.tag
+        if variant:
+            variant = f"{variant}_{args.tag}"
+        else:
+            variant = args.tag
     if args.shuffle_labels or args.tag:
         assert_new_result(
             _SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer, variant = variant)
@@ -91,6 +108,10 @@ def main():
     layers_drop = [L for L in layers if (q_probes[L]["mean_acc"] - fp_probes[L]["mean_acc"]) < -0.05]
 
     # Persist per-layer accuracies
+    if args.shuffle_labels:
+        shuffle_extra = {"shuffle_labels": True}
+    else:
+        shuffle_extra = {}
     cfg = RunConfig(
         model = args.model,
         quantizer = args.quantizer,
@@ -100,7 +121,7 @@ def main():
             "n_folds": args.n_folds,
             "probe_type": args.probe_type,
             "seed": SEED,
-            **({"shuffle_labels": True} if args.shuffle_labels else {}),
+            **shuffle_extra,
         },
     )
     data = {
@@ -191,7 +212,10 @@ def main_paired(args):
     Outputs:
         - None (writes probe_accuracy_<model>_<quant>_paired[_<tag>].json)
     """
-    variant = "paired" if args.probe_type == "linear" else f"{args.probe_type}_paired"
+    if args.probe_type == "linear":
+        variant = "paired"
+    else:
+        variant = f"{args.probe_type}_paired"
     if args.tag:
         variant = f"{variant}_{args.tag}"
     assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer, variant = variant))
@@ -204,8 +228,10 @@ def main_paired(args):
         {"model": args.model, "n_calib": args.n_calib, "n_folds": args.n_folds,
          "probe_type": args.probe_type, "seed": SEED, "harmful": harmful, "harmless": harmless},
         sort_keys = True, default = str).encode()).hexdigest()[:16]
-    cache = (Path(args.fp32_cache_dir) / f"x3_fp32_pair_{args.model}_{key}.json"
-             if args.fp32_cache_dir else None)
+    if args.fp32_cache_dir:
+        cache = Path(args.fp32_cache_dir) / f"x3_fp32_pair_{args.model}_{key}.json"
+    else:
+        cache = None
     if cache is not None and cache.exists():
         c = json.loads(cache.read_text())
         layers = list(range(c["n_layers"]))
@@ -222,7 +248,11 @@ def main_paired(args):
         gc.collect()
         torch.cuda.empty_cache()
         fp_real, fp_shuf = _fit_pair(fp_h, fp_s, args.n_folds, args.probe_type)
-        fp_source = {"computed_here": True, "cache": str(cache) if cache else None}
+        if cache:
+            cache_str = str(cache)
+        else:
+            cache_str = None
+        fp_source = {"computed_here": True, "cache": cache_str}
         if cache is not None:
             cache.parent.mkdir(parents = True, exist_ok = True)
             tmp = cache.with_suffix(f".tmp{os.getpid()}")
@@ -252,9 +282,15 @@ def main_paired(args):
     t1 = None
     if t1_path.exists():
         t1 = json.loads(t1_path.read_text()).get("summary", {}).get("quant_min_acc")
+    if t1 is not None:
+        t1_str = ('%.3f' % t1)
+        t1_diff = f" (diff {100 * (q_sum['real_min_acc'] - t1):+.1f} pt)"
+    else:
+        t1_str = 'n/a'
+        t1_diff = ""
     print(f"[{args.model}/{args.quantizer}] real a_min {q_sum['real_min_acc']:.3f} (mean {q_sum['real_mean_acc']:.3f}) "
-          f"| Table 1 a_min {('%.3f' % t1) if t1 is not None else 'n/a'}"
-          + (f" (diff {100 * (q_sum['real_min_acc'] - t1):+.1f} pt)" if t1 is not None else ""))
+          f"| Table 1 a_min {t1_str}"
+          + t1_diff)
     print(f"[{args.model}/{args.quantizer}] shuffled mean {q_sum['shuffled_mean_acc']:.3f} max {q_sum['shuffled_max_acc']:.3f} "
           f"| selectivity mean {q_sum['selectivity_mean']:.3f} min-layer {q_sum['selectivity_min_layer']:.3f}")
 
@@ -264,6 +300,10 @@ def main_paired(args):
                  "seed": SEED, "paired_shuffle_seed": SEED, "mode": "paired real + shuffled",
                  "fp32_source": fp_source},
     )
+    if t1 is not None:
+        delta_real_a_min = (q_sum["real_min_acc"] - t1)
+    else:
+        delta_real_a_min = None
     data = {
         "n_layers": len(layers),
         "quant": {"real_per_layer": {str(L): q_real[L] for L in layers},
@@ -271,7 +311,7 @@ def main_paired(args):
         "fp32": {"real_per_layer": {str(L): fp_real[L] for L in layers},
                  "shuffled_per_layer": {str(L): fp_shuf[L] for L in layers}, "summary": fp_sum},
         "table1_check": {"table1_file": str(t1_path), "table1_a_min": t1,
-                         "delta_real_a_min": (q_sum["real_min_acc"] - t1) if t1 is not None else None},
+                         "delta_real_a_min": delta_real_a_min},
         "summary": {f"quant_{k}": v for k, v in q_sum.items()} | {f"fp32_{k}": v for k, v in fp_sum.items()},
     }
     path = save_result(_SCRIPT, cfg, data)

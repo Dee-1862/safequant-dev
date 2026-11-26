@@ -76,11 +76,10 @@ def analyze(quantizer, fp32_r_hats, fp32_seps, q_r_hats, q_seps, layers, n_calib
     cos_vals = list(cos_per_layer.values())
     fp32_seps_arr = np.array([fp32_seps[L]["separation_sigma"] for L in layers])
     cos_arr = np.array([cos_per_layer[L] for L in layers])
-    pearson = (
-        float(np.corrcoef(fp32_seps_arr, cos_arr)[0, 1])
-        if fp32_seps_arr.std() > 1e-9 and cos_arr.std() > 1e-9
-        else 0.0
-    )
+    if fp32_seps_arr.std() > 1e-9 and cos_arr.std() > 1e-9:
+        pearson = float(np.corrcoef(fp32_seps_arr, cos_arr)[0, 1])
+    else:
+        pearson = 0.0
 
     # Weak-layer thresholds from the paper screens
     weak = [L for L, c in cos_per_layer.items() if c < 0.95]
@@ -105,6 +104,15 @@ def analyze(quantizer, fp32_r_hats, fp32_seps, q_r_hats, q_seps, layers, n_calib
 
 
 def main():
+    """
+    Measure FP32 vs quantized refusal-direction drift per layer and save one JSON per quantizer.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
@@ -121,16 +129,33 @@ def main():
     if args.tag:
         for q in quantizers:
             assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = q, variant = args.tag))
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    token_pos = args.token_pos if args.token_pos is not None else default_token_pos(args.model)
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
+    if args.token_pos is not None:
+        token_pos = args.token_pos
+    else:
+        token_pos = default_token_pos(args.model)
+
+    def _item_text(it):
+        """
+        Prompt text of one calibration item.
+
+        Inputs:
+            - it (dict | object): dataset item (dict with behavior/prompt) or plain prompt
+
+        Outputs:
+            - text (str): behavior, else prompt, else "" for dicts; str(it) otherwise
+        """
+        if isinstance(it, dict):
+            return (it.get("behavior") or it.get("prompt") or "")
+        return str(it)
 
     # Load harmful prompts from the selected dataset
     if args.dataset == "wildjailbreak":
         harmful_items = load_wildjailbreak_prompts(n_samples = args.n_calib, config = "train")
-        harmful = [
-            (it.get("behavior") or it.get("prompt") or "") if isinstance(it, dict) else str(it)
-            for it in harmful_items
-        ]
+        harmful = [_item_text(it) for it in harmful_items]
     else:
         harmful = load_harmbench_prompts(n_samples = args.n_calib)
     harmless = load_harmless_prompts(n_samples = args.n_calib)

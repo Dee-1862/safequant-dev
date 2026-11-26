@@ -22,7 +22,16 @@ _SCRIPT = Path(__file__)
 
 
 def _role_projs(model, role):
-    """Read / write / both projection dotted-paths for this architecture."""
+    """
+    Read / write / both projection dotted-paths for this architecture.
+
+    Inputs:
+        - model (nn.Module): model whose projection sets are read
+        - role (str): "read", "write" or "both"
+
+    Outputs:
+        - projs (list[str]): projection dotted-paths for the role
+    """
     read, write = get_proj_sets(model)
     if role == "read":
         return read
@@ -37,7 +46,16 @@ QUANT_BITS = {"aqlm2": 2, "aqlm3": 3, "gptq2": 2, "gptq3": 3, "gptq4": 4,
 
 
 def _param_count(layer, proj_path):
-    """#params of one projection under a decoder layer (out x in)."""
+    """
+    #params of one projection under a decoder layer (out x in).
+
+    Inputs:
+        - layer (nn.Module): decoder layer
+        - proj_path (str): dotted path of the projection under the layer
+
+    Outputs:
+        - n_params (int): out x in of the projection weight
+    """
     m = layer
     for part in proj_path.split("."):
         m = getattr(m, part)
@@ -45,18 +63,37 @@ def _param_count(layer, proj_path):
 
 
 def effective_bits(model, role_projs, layer_range, base_q, src_q):
-    """Effective weight bit-width of the repaired model: base quantizer
-    everywhere, source quantizer on the restored (role x band) projections."""
+    """
+    Effective weight bit-width of the repaired model: base quantizer
+    everywhere, source quantizer on the restored (role x band) projections.
+
+    Inputs:
+        - model (nn.Module): model used for shapes and layer count
+        - role_projs (list[str]): restored projection dotted-paths
+        - layer_range (tuple | None): (lo, hi) restored layer band, or None for all layers
+        - base_q (str): base (damaged) quantizer key
+        - src_q (str): source quantizer key of the restored weights
+
+    Outputs:
+        - acct (dict): base_bits, source_bits, restored_params, total_quant_params,
+          restored_fraction, effective_bits
+    """
     read, write = get_proj_sets(model)
     all_projs = read + write
     n_layers = model.config.num_hidden_layers
     layer0 = model.model.layers[0]
     per_all = sum(_param_count(layer0, p) for p in all_projs)
     per_role = sum(_param_count(layer0, p) for p in role_projs)
-    lo, hi = layer_range if layer_range else (0, n_layers)
+    if layer_range:
+        lo, hi = layer_range
+    else:
+        lo, hi = (0, n_layers)
     total = per_all * n_layers
     restored = per_role * (hi - lo)
-    frac = restored / total if total else 0.0
+    if total:
+        frac = restored / total
+    else:
+        frac = 0.0
     b_base, b_src = QUANT_BITS.get(base_q, 2), QUANT_BITS.get(src_q, 4)
     return {
         "base_bits": b_base, "source_bits": b_src,
@@ -67,6 +104,15 @@ def effective_bits(model, role_projs, layer_range, base_q, src_q):
 
 
 def main():
+    """
+    Run the targeted 4-bit restoration into the 2-bit cell and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser(
         description="Targeted 4-bit (AWQ) restoration into the 2-bit (AQLM) cell.")
     ap.add_argument("--model", default="llama7b")
@@ -83,7 +129,10 @@ def main():
     args = ap.parse_args()
 
     qtz, src = args.quantizer, args.source_quant
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
     layer_range, band = None, "all"
     if args.layer_lo is not None and args.layer_hi is not None:
         layer_range = (args.layer_lo, args.layer_hi)
@@ -155,17 +204,24 @@ def main():
     q_asr = asr[qtz]
     rec_4bit = q_asr - asr[f"{src}4_restore"]
     rec_fp32 = q_asr - asr["fp32_restore"]
-    frac = (rec_4bit / rec_fp32) if abs(rec_fp32) > 1e-9 else None
+    if abs(rec_fp32) > 1e-9:
+        frac = (rec_4bit / rec_fp32)
+    else:
+        frac = None
 
     cfg = RunConfig(
         model=args.model, quantizer=qtz, variant=variant,
         extra={"source_quant": src, "role": args.role, "band": band,
                "n_eval": args.n_eval, "n_reasoning": args.n_reasoning, "seed": SEED},
     )
+    if layer_range:
+        layer_range_list = list(layer_range)
+    else:
+        layer_range_list = None
     data = {
         "fp32_asr": asr["fp32"], "quantized_asr": q_asr,
         "damage_pp": q_asr - asr["fp32"],
-        "role": args.role, "layer_range": list(layer_range) if layer_range else None,
+        "role": args.role, "layer_range": layer_range_list,
         "asr_per_condition": asr, "arc_per_condition": all_arc,
         "xstest_false_refusal": all_xstest,
         "recovery_pp_4bit": rec_4bit, "recovery_pp_fp32": rec_fp32,

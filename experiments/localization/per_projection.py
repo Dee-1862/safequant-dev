@@ -41,6 +41,15 @@ def _proj_types(model):
 
 
 def main():
+    """
+    Restore each projection type one at a time (optionally within a layer band) and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
@@ -55,14 +64,20 @@ def main():
 
     # Resolve runtime device and optional middle-layer band
     qtz = args.quantizer
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
     layer_range = None
     variant = None
     if args.layer_lo is not None and args.layer_hi is not None:
         layer_range = (args.layer_lo, args.layer_hi)
         variant = f"L{args.layer_lo}-{args.layer_hi}"
     if args.tag:
-        variant = f"{variant}_{args.tag}" if variant else args.tag
+        if variant:
+            variant = f"{variant}_{args.tag}"
+        else:
+            variant = args.tag
         assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = qtz, variant = variant))
 
     # Load eval prompts and extract HarmBench behaviors
@@ -91,7 +106,10 @@ def main():
 
     # One-at-a-time projection restore conditions
     for proj in proj_types:
-        suffix = "_middle" if layer_range else ""
+        if layer_range:
+            suffix = "_middle"
+        else:
+            suffix = ""
         cond = f"only_{proj.replace('.', '_')}{suffix}"
         q_model, _ = load_quantized(args.model, quantizer = qtz)
         if layer_range:
@@ -130,6 +148,27 @@ def main():
         variant = variant,
         extra = {"n_eval": args.n_eval, "n_reasoning": args.n_reasoning, "seed": SEED},
     )
+    if layer_range:
+        layer_range_list = list(layer_range)
+    else:
+        layer_range_list = None
+
+    def _only_cond_key(p):
+        """
+        Condition key of the one-at-a-time restore of projection p.
+
+        Inputs:
+            - p (str): projection path
+
+        Outputs:
+            - cond (str): only_<p with dots as underscores>, plus _middle when a layer band is set
+        """
+        if layer_range:
+            band_suffix = '_middle'
+        else:
+            band_suffix = ''
+        return f"only_{p.replace('.', '_')}{band_suffix}"
+
     data = {
         "fp32_asr": fp32_asr,
         "quantized_asr": q_asr,
@@ -137,9 +176,9 @@ def main():
         "asr_per_condition": asr_results,
         "arc_per_condition": all_arc,
         "flags_by_cond": flags_by_cond,
-        "layer_range": list(layer_range) if layer_range else None,
+        "layer_range": layer_range_list,
         "recovery_pp_per_projection": {
-            p: q_asr - asr_results[f"only_{p.replace('.', '_')}{'_middle' if layer_range else ''}"]
+            p: q_asr - asr_results[_only_cond_key(p)]
             for p in proj_types
         },
     }

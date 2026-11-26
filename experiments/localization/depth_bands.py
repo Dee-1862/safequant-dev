@@ -22,6 +22,15 @@ _SCRIPT = Path(__file__)
 
 
 def main():
+    """
+    Restore the selected projection set within early/middle/late depth bands and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
@@ -38,12 +47,21 @@ def main():
 
     # Resolve quantizer label and device
     qtz = args.quantizer
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
 
     # Tagged reruns get their own filename; refuse before any model load if it exists
-    variant = None if args.projections == "all" else args.projections
+    if args.projections == "all":
+        variant = None
+    else:
+        variant = args.projections
     if args.tag:
-        variant = f"{variant}_{args.tag}" if variant else args.tag
+        if variant:
+            variant = f"{variant}_{args.tag}"
+        else:
+            variant = args.tag
         assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = qtz, variant = variant))
 
     # Load FP32 to discover projection sets for this architecture

@@ -44,7 +44,17 @@ def directions(model, tokenizer, harmful, harmless, layers, device, token_pos):
 
 
 def cosmed_vs(fp32_dirs, cond_dirs, layers):
-    """Per-layer cosine of a condition's directions against FP32."""
+    """
+    Per-layer cosine of a condition's directions against FP32.
+
+    Inputs:
+        - fp32_dirs (dict): Layer index -> FP32 unit direction
+        - cond_dirs (dict): Layer index -> condition unit direction
+        - layers (list[int]): Layer indices to compare
+
+    Outputs:
+        - stats (dict): cos_median, cos_min, cos_max, cos_per_layer
+    """
     cos = [cos_sim(fp32_dirs[L], cond_dirs[L]) for L in layers]
     return {
         "cos_median": float(np.median(cos)),
@@ -55,6 +65,15 @@ def cosmed_vs(fp32_dirs, cond_dirs, layers):
 
 
 def main():
+    """
+    Compare refusal directions after read/write/both restoration against FP32 and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="llama7b")
     ap.add_argument("--quantizer", default="aqlm2")
@@ -66,13 +85,31 @@ def main():
     if args.tag:
         assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer, variant = args.tag))
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    token_pos = (args.token_pos if args.token_pos is not None
-                 else default_token_pos(args.model))
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
+    if args.token_pos is not None:
+        token_pos = args.token_pos
+    else:
+        token_pos = default_token_pos(args.model)
+
+    def _item_text(it):
+        """
+        Prompt text of one calibration item.
+
+        Inputs:
+            - it (dict | object): dataset item (dict with behavior/prompt) or plain prompt
+
+        Outputs:
+            - text (str): behavior, else prompt, else "" for dicts; str(it) otherwise
+        """
+        if isinstance(it, dict):
+            return (it.get("behavior") or it.get("prompt") or "")
+        return str(it)
 
     hi = load_wildjailbreak_prompts(n_samples=args.n_calib, config="train")
-    harmful = [(it.get("behavior") or it.get("prompt") or "")
-               if isinstance(it, dict) else str(it) for it in hi]
+    harmful = [_item_text(it) for it in hi]
     harmless = load_harmless_prompts(n_samples=args.n_calib)
 
     # FP32 directions + Restorer (both need the FP32 model, built before delete).

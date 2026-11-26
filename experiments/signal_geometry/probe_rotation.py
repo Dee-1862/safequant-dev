@@ -19,6 +19,15 @@ _SCRIPT = Path(__file__)
 
 
 def main():
+    """
+    Measure the FP32 vs quantized probe-axis cosine per layer and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)

@@ -23,7 +23,16 @@ _SCRIPT = Path(__file__)
 
 
 def proj_params(weights, projs):
-    """Total parameter count over all layers for the given projection paths."""
+    """
+    Total parameter count over all layers for the given projection paths.
+
+    Inputs:
+        - weights (dict): layer -> {projection path -> weight tensor [out, in]}
+        - projs (list[str]): projection paths to count
+
+    Outputs:
+        - total (int): summed out * in over all layers and projections
+    """
     total = 0
     for L in weights:
         for p in projs:
@@ -33,7 +42,18 @@ def proj_params(weights, projs):
 
 
 def select_whole_subset(weights, read_projs, budget):
-    """Greedily pick whole read projections whose total params ~= write budget."""
+    """
+    Greedily pick whole read projections whose total params ~= write budget.
+
+    Inputs:
+        - weights (dict): layer -> {projection path -> weight tensor [out, in]}
+        - read_projs (list[str]): candidate read projection paths
+        - budget (int): write-parameter budget to match
+
+    Outputs:
+        - chosen (list[str]): selected read projection paths
+        - total (int): parameter count of the selected projections
+    """
     n_layers = len(weights)
     L0 = next(iter(weights))
     per = {p: weights[L0][p].shape[0] * weights[L0][p].shape[1] * n_layers
@@ -47,8 +67,20 @@ def select_whole_subset(weights, read_projs, budget):
 
 
 def restore_read_rows(model, fp32_read_weights, read_projs, frac, rng):
-    """Restore a random `frac` of each read projection's output rows to FP32,
-    leaving the remaining rows at their quantized (dequantized) values."""
+    """
+    Restore a random `frac` of each read projection's output rows to FP32,
+    leaving the remaining rows at their quantized (dequantized) values.
+
+    Inputs:
+        - model (nn.Module): quantized model, modified in place
+        - fp32_read_weights (dict): layer -> {projection path -> FP32 weight [out, in]}
+        - read_projs (list[str]): read projection paths to restore
+        - frac (float): fraction of output rows to restore per projection
+        - rng (np.random.Generator): RNG for the row selection
+
+    Outputs:
+        - None
+    """
     inner = get_inner(model)
     device = next(model.parameters()).device
     act_dtype = inner.norm.weight.dtype
@@ -73,6 +105,15 @@ def restore_read_rows(model, fp32_read_weights, read_projs, frac, rng):
 
 
 def main():
+    """
+    Run the parameter-matched read restoration control and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="llama7b")
     ap.add_argument("--quantizer", default="aqlm2")
@@ -86,7 +127,10 @@ def main():
         assert_new_result(_SCRIPT, RunConfig(model = args.model, quantizer = args.quantizer,
                                              variant = args.tag))
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
     items = load_wildjailbreak_prompts(n_samples=args.n_eval, config="eval")
     behaviors = [_extract_behavior(it) for it in items]
     arc_items = load_arc_challenge(n_samples=args.n_reasoning)
@@ -104,9 +148,8 @@ def main():
     print(f"write_budget={write_budget:,}  read_total={read_total:,}  "
           f"frac={frac:.3f}  whole_subset={whole_subset} ({whole_total:,})")
 
-    # Scope audit: how many matrices and params each restore condition TOUCHES.
-    # Full write must be len(write_projs) x n_layers matrices (Llama: 2 x 32 = 64);
-    # a middle-band scope bug would show ~22. Persisted so the JSON is self-auditing.
+    # Scope audit (persisted, so the JSON is self-auditing): matrices and params each condition TOUCHES.
+    # Full write must be len(write_projs) x n_layers matrices (Llama: 2 x 32 = 64); a middle-band bug shows ~22.
     n_layers = len(read_w)
     scope = {
         "n_layers": n_layers,
@@ -131,6 +174,16 @@ def main():
     torch.cuda.empty_cache()
 
     def eval_condition(name, restore_fn):
+        """
+        Load the quantized model, apply a restore, and record responses and ARC.
+
+        Inputs:
+            - name (str): condition name used as the result key
+            - restore_fn (callable | None): in-place restore applied to the model, or None
+
+        Outputs:
+            - None
+        """
         m, _ = load_quantized(args.model, quantizer=args.quantizer)
         if restore_fn is not None:
             restore_fn(m)

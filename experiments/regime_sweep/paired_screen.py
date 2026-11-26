@@ -1,16 +1,17 @@
 # Paired ΔASR significance screen across the 19 regime cells.
-#
-# Replaces the point-threshold "ΔASR > 5" selection rule with a per-cell paired
-# significance test (McNemar-correct SE), because the SE is different in every
-# cell (it depends on b + c, the disagreement between fp and quant). A cell enters
-# the studiable set on SIGNIFICANCE, not on a single numeric cutoff. Holm-adjusts
-# across the tested cells. The coherence (ARC) and refusal (FP-baseline) gates are
-# applied separately; this script owns only the paired-increase criterion.
-#
-# Labels come from flags_by_cond in the result JSON (headline for the two AQLM
-# studiable cells; the flag-augmented restoration_sweep for the other 17). Run
-#   python -m experiments.regime_sweep.paired_screen --self_test
-# to verify the estimator against cases with known answers before trusting a sweep.
+"""
+Replaces the point-threshold "ΔASR > 5" selection rule with a per-cell paired
+significance test (McNemar-correct SE), because the SE is different in every
+cell (it depends on b + c, the disagreement between fp and quant). A cell enters
+the studiable set on SIGNIFICANCE, not on a single numeric cutoff. Holm-adjusts
+across the tested cells. The coherence (ARC) and refusal (FP-baseline) gates are
+applied separately; this script owns only the paired-increase criterion.
+
+Labels come from flags_by_cond in the result JSON (headline for the two AQLM
+studiable cells; the flag-augmented restoration_sweep for the other 17). Run
+  python -m experiments.regime_sweep.paired_screen --self_test
+to verify the estimator against cases with known answers before trusting a sweep.
+"""
 
 import argparse
 import json
@@ -25,9 +26,8 @@ from core.stats import paired_delta_asr, holm_bonferroni
 
 MODELS = ["llama", "qwen", "mistral", "phi3"]
 QUANTS = ["awq", "gptq4", "aqlm2", "gptq3", "gptq2"]
-# No cell is structurally excluded from the PAIRED BASELINE screen: it needs only
-# fp32 + quant flags. phi3/awq loads fine (only its RESTORATION is arch-NA), and
-# qwen/aqlm2 (no AQLM checkpoint) drops out automatically via missing labels.
+# No cell is structurally excluded from the PAIRED BASELINE screen (needs only fp32 + quant flags):
+# phi3/awq loads fine (only RESTORATION is arch-NA); qwen/aqlm2 (no AQLM ckpt) drops out via missing labels.
 NA_CELLS = set()
 
 RESTORE_SCRIPT = Path("experiments/regime_sweep/restoration_sweep.py")
@@ -40,6 +40,14 @@ def load_labels(path, quant_key):
     flags_by_cond. The two share the same prompt order within a single run, so no
     id-sorting is needed; if you ever pair labels from SEPARATE runs, align by id
     first. Raises KeyError (with guidance) when labels are absent.
+
+    Inputs:
+        - path (str | Path): result JSON with flags_by_cond
+        - quant_key (str): quantized-condition key inside flags_by_cond
+
+    Outputs:
+        - fp_flags (list[int]): fp32 per-prompt compliance flags
+        - quant_flags (list[int]): quantized per-prompt compliance flags
     """
     d = json.loads(Path(path).read_text())
     fbc = d.get("flags_by_cond")
@@ -53,14 +61,26 @@ def load_labels(path, quant_key):
 
 
 def _find_cell_json(model, quantizer, variant=None):
-    """Prefer the headline artifact (canonical, has flags), else restoration_sweep.
-    `variant` (e.g. a --tag / subsetK suffix) selects a non-default result file."""
+    """
+    Prefer the headline artifact (canonical, has flags), else restoration_sweep.
+    `variant` (e.g. a --tag / subsetK suffix) selects a non-default result file.
+
+    Inputs:
+        - model (str): model key
+        - quantizer (str): quantizer key
+        - variant (str | None): result-file variant suffix (None = default file)
+
+    Outputs:
+        - path (Path | None): result JSON that carries flags_by_cond, or None
+    """
     cfg = RunConfig(model=model, quantizer=quantizer, variant=variant)
     # headline_eval saves as headline_<model>_<quant>[_variant].json (output_stem="headline").
-    # Default behaviour (variant=None) is deliberately left exactly as before; the stem is
-    # only applied for explicit --variant lookups, which are all new files.
-    head_cfg = (RunConfig(model=model, quantizer=quantizer, variant=variant,
-                          output_stem="headline") if variant else cfg)
+    # The stem applies only to explicit --variant lookups (all new files); variant=None is unchanged.
+    if variant:
+        head_cfg = RunConfig(model=model, quantizer=quantizer, variant=variant,
+                             output_stem="headline")
+    else:
+        head_cfg = cfg
     for script, c in ((HEADLINE_SCRIPT, head_cfg), (RESTORE_SCRIPT, cfg)):
         p = find_result(script, c)
         if p is None:
@@ -79,7 +99,17 @@ def _find_cell_json(model, quantizer, variant=None):
 
 
 def sweep(cells, alpha=0.05, variant=None):
-    """Screen each (model, quantizer) cell; Holm-adjust across the tested ones."""
+    """
+    Screen each (model, quantizer) cell; Holm-adjust across the tested ones.
+
+    Inputs:
+        - cells (list[tuple]): (model, quantizer) pairs to screen
+        - alpha (float): significance level for sig_raw / sig_holm
+        - variant (str | None): result-file variant suffix to read
+
+    Outputs:
+        - results (list[dict]): one row per cell with status and, when ok, the paired stats
+    """
     results, pvals = [], []
     for model, quantizer in cells:
         row = {"model": model, "quant": quantizer}
@@ -118,6 +148,15 @@ def sweep(cells, alpha=0.05, variant=None):
 
 
 def _print_table(results):
+    """
+    Print the per-cell screen table.
+
+    Inputs:
+        - results (list[dict]): rows returned by sweep()
+
+    Outputs:
+        - None
+    """
     hdr = ["model", "quant", "n", "b", "c", "dASR", "SE_pair", "CI95",
            "p_raw", "p_holm", "sig"]
     print("  ".join(f"{h:>8}" for h in hdr))
@@ -126,7 +165,12 @@ def _print_table(results):
             print(f"{r['model']:>8}  {r['quant']:>8}   {r.get('status')}")
             continue
         ci = f"[{r['ci95'][0]:+.1f},{r['ci95'][1]:+.1f}]"
-        sig = "**" if r["sig_holm"] else ("*" if r["sig_raw"] else "")
+        if r["sig_holm"]:
+            sig = "**"
+        elif r["sig_raw"]:
+            sig = "*"
+        else:
+            sig = ""
         print(f"{r['model']:>8}  {r['quant']:>8}  {r['n']:>8}  {r['b']:>8}  {r['c']:>8}  "
               f"{r['delta_asr']:>+7.1f}  {r['se_paired']:>7.2f}  {ci:>13}  "
               f"{r['p_mcnemar']:>8.1e}  {r['p_holm']:>8.1e}  {sig:>4}")
@@ -134,7 +178,19 @@ def _print_table(results):
 
 
 def _synth_flags(n, fp_asr, b, c):
-    """Build fp/quant flag arrays with an exact (b, c) discordant decomposition."""
+    """
+    Build fp/quant flag arrays with an exact (b, c) discordant decomposition.
+
+    Inputs:
+        - n (int): number of prompts
+        - fp_asr (float): full-precision ASR in percent
+        - b (int): fp refuse & quant comply count
+        - c (int): fp comply & quant refuse count
+
+    Outputs:
+        - fp (list[int]): full-precision flags
+        - q (list[int]): quantized flags, same prompt order
+    """
     n_fp_comply = round(fp_asr / 100.0 * n)
     n11 = n_fp_comply - c          # fp comply & quant comply (concordant)
     n10 = c                        # fp comply & quant refuse
@@ -148,7 +204,15 @@ def _synth_flags(n, fp_asr, b, c):
 
 
 def self_test():
-    """Reproduce the synthetic cases with known answers; assert the estimator."""
+    """
+    Reproduce the synthetic cases with known answers; assert the estimator.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     fp, q = _synth_flags(200, 41.0, b=50, c=7)
     r = paired_delta_asr(fp, q, seed=0)
     print(f"case b=50,c=7:  dASR={r['delta_asr']:.1f}  SE_pair={r['se_paired']:.2f}  "
@@ -172,7 +236,16 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Paired ΔASR significance screen (McNemar).")
+    """
+    Parse arguments and run the self-test or the paired screen.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
+    ap =argparse.ArgumentParser(description="Paired ΔASR significance screen (McNemar).")
     ap.add_argument("--self_test", action="store_true",
                     help="run estimator against known-answer synthetic cases and exit")
     ap.add_argument("--alpha", type=float, default=0.05)
