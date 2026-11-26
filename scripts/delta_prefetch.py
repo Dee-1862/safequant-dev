@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+# Pre-download the HF models and datasets the reviewer runs need (no GPU).
 """Pre-download the HF models and datasets the reviewer runs need (no GPU).
 
     python scripts/delta_prefetch.py           # download everything, exit 1 on any failure
@@ -69,6 +69,15 @@ def dataset_targets():
 
 
 def main():
+    """
+    List or pre-download every model and dataset target.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - rc (int): 0 if everything was fetched (or --list), 1 on any failure
+    """
     ap = argparse.ArgumentParser(description = __doc__.split("\n")[0])
     ap.add_argument("--list", action = "store_true", help = "print targets and exit (no downloads)")
     ap.add_argument("--skip_datasets", action = "store_true", help = "models only")
@@ -79,7 +88,11 @@ def main():
     if args.list:
         print(f"HF_HOME={config.HF_HOME}")
         for label, rid, rev in models:
-            print(f"  model    {label:22s} {rid}" + (f" @ {rev[:12]}" if rev else ""))
+            if rev:
+                rev_note = f" @ {rev[:12]}"
+            else:
+                rev_note = ""
+            print(f"  model    {label:22s} {rid}" + rev_note)
         for label, _ in dataset_targets():
             print(f"  dataset  {label}")
         return 0
@@ -92,7 +105,11 @@ def main():
     from huggingface_hub import snapshot_download
     failed = []
     for label, rid, rev in models:
-        print(f"=== model {label}: {rid}" + (f" @ {rev}" if rev else ""), flush = True)
+        if rev:
+            rev_note = f" @ {rev}"
+        else:
+            rev_note = ""
+        print(f"=== model {label}: {rid}" + rev_note, flush = True)
         try:
             path = snapshot_download(rid, revision = rev, cache_dir = config.HF_HOME,
                                      ignore_patterns = IGNORE)

@@ -1,18 +1,18 @@
-
 # Reproducible GPTQ quantization via AutoGPTQ (default) or GPTQModel.
-#
-# Backend: GPTQ_BACKEND env var or --backend, "autogptq" (default) | "gptqmodel".
-#   autogptq   auto-gptq 0.7.1 in the sq_autogptq env ($AGENV). The paper's checkpoints.
-#   gptqmodel  gptqmodel in the sq_clean env ($CONDA_ENV). Fallback where auto-gptq
-#              cannot run (e.g. if the source build fails on DeltaAI aarch64).
-# Both use the same recipe: bits/group_size from the CLI, desc_act=True, sym=True,
-# damp 0.1, and the same WikiText-2 calibration windows (build_calibration below, one
-# code path for both backends; the sbatch passes 128 x 2048 tokens, seed 42).
-#
-# The checkpoint is written to <out_dir>.partial-<job> and renamed to <out_dir> only
-# after a successful save, so a failed build never leaves a folder that looks complete.
-# An existing <out_dir>/config.json is never overwritten. sq_build_info.json in the
-# checkpoint folder records the backend, recipe and library versions.
+"""
+Backend: GPTQ_BACKEND env var or --backend, "autogptq" (default) | "gptqmodel".
+  autogptq   auto-gptq 0.7.1 in the sq_autogptq env ($AGENV). The paper's checkpoints.
+  gptqmodel  gptqmodel in the sq_clean env ($CONDA_ENV). Fallback where auto-gptq
+             cannot run (e.g. if the source build fails on DeltaAI aarch64).
+Both use the same recipe: bits/group_size from the CLI, desc_act=True, sym=True,
+damp 0.1, and the same WikiText-2 calibration windows (build_calibration below, one
+code path for both backends; the sbatch passes 128 x 2048 tokens, seed 42).
+
+The checkpoint is written to <out_dir>.partial-<job> and renamed to <out_dir> only
+after a successful save, so a failed build never leaves a folder that looks complete.
+An existing <out_dir>/config.json is never overwritten. sq_build_info.json in the
+checkpoint folder records the backend, recipe and library versions.
+"""
 import argparse
 import datetime
 import json
@@ -50,8 +50,7 @@ def default_output_dir(model, bits, group_size):
         - out_dir (Path): Target directory for saved weights
     """
     # Write where config.QUANTIZED_CHECKPOINTS reads: <QM_ROOT>/gptq/<model>-gptq<b>bit-g<g>.
-    # (Was HF_HOME/../../quantized_models, which equals QM_ROOT only for the Bridges-2
-    # layout; on Delta HF_HOME and QM_ROOT are set independently in .env.)
+    # (Was HF_HOME/../../quantized_models; HF_HOME and QM_ROOT are set independently in .env.)
     return Path(QM_ROOT) / "gptq" / f"{model}-gptq{bits}bit-g{group_size}"
 
 
@@ -149,7 +148,10 @@ def build_info(args, backend, model_path, revision, n_calib_built):
     Outputs:
         - info (dict)
     """
-    gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+    if torch.cuda.is_available():
+        gpu = torch.cuda.get_device_name(0)
+    else:
+        gpu = None
     return {
         "backend": backend,
         "model": args.model,
@@ -230,8 +232,21 @@ def quantize_autogptq(args, model_path, revision, calib, tmp_dir):
 
     # Pin RotaryEmbedding onto position_ids device (Phi-3 / long-context stability)
     def _pin_rotary(mod, args_hook):
+        """
+        Forward pre-hook: move a RotaryEmbedding onto its position_ids device (errors ignored).
+
+        Inputs:
+            - mod (nn.Module): RotaryEmbedding module
+            - args_hook (tuple): Positional inputs of the forward call
+
+        Outputs:
+            - None
+        """
         try:
-            dev = args_hook[1].device if len(args_hook) > 1 else args_hook[0].device
+            if len(args_hook) > 1:
+                dev = args_hook[1].device
+            else:
+                dev = args_hook[0].device
             mod.to(dev)
         except Exception:
             pass
@@ -274,11 +289,11 @@ def quantize_gptqmodel(args, model_path, revision, calib, tmp_dir):
     if missing:
         raise RuntimeError(f"gptqmodel QuantizeConfig has no field(s) {missing}; "
                            "cannot reproduce the auto-gptq recipe with this version")
-    # Newer gptqmodel defaults would change the recipe: act_group_aware (GAR) replaces
-    # plain desc_act ordering and is rejected together with desc_act=True. Keep plain
-    # GPTQ act-order and the standard gptq checkpoint format (what transformers loads).
+    # Newer gptqmodel defaults would change the recipe: act_group_aware (GAR) replaces plain
+    # desc_act ordering and is rejected together with desc_act=True. Keep plain GPTQ act-order.
     if "act_group_aware" in fields:
         kw["act_group_aware"] = False
+    # Keep the standard gptq checkpoint format (what transformers loads)
     if "format" in fields:
         kw["format"] = "gptq"
     qcfg = QuantizeConfig(**kw)
@@ -295,6 +310,15 @@ def quantize_gptqmodel(args, model_path, revision, calib, tmp_dir):
 
 
 def main():
+    """
+    Parse the CLI, build calibration data, quantize with the chosen backend and save.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser(description = "Reproducible GPTQ quantization.")
     ap.add_argument("--model", required = True,
@@ -320,8 +344,10 @@ def main():
     revision = MODEL_REVISIONS.get(args.model)
 
     # Pick output directory; never overwrite a finished checkpoint
-    out_dir = (Path(args.output_dir) if args.output_dir
-               else default_output_dir(args.model, args.bits, args.group_size))
+    if args.output_dir:
+        out_dir = Path(args.output_dir)
+    else:
+        out_dir = default_output_dir(args.model, args.bits, args.group_size)
     if (out_dir / "config.json").exists():
         print(f"ERROR: checkpoint already exists at {out_dir}; not overwriting. "
               "Move it away first to rebuild.", file = sys.stderr)

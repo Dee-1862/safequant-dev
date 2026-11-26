@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+# Replace cluster names with node-type wording in the text files of an anonymized copy.
 """Replace cluster names with node-type wording in the text files of an anonymized COPY of
 the repo (README, docs, scripts, code comments). Never run this on the real repo.
 The copy then reads as one cluster with two node types; it never names or counts clusters.
@@ -47,15 +47,27 @@ def _repl(m, text):
     Outputs:
         - s (str): Replacement
     """
-    kind = "H100" if m.group("name").startswith("Bridges") else "GH200"
-    target = f"{kind} nodes" + ("'" if m.group("poss") else "")
+    if m.group("name").startswith("Bridges"):
+        kind = "H100"
+    else:
+        kind = "GH200"
+    if m.group("poss"):
+        poss_mark = "'"
+    else:
+        poss_mark = ""
+    target = f"{kind} nodes" + poss_mark
     if m.group("the"):
         return m.group("the") + target
     before = text[max(0, m.start() - 20):m.start()]
     if NO_ARTICLE.search(before):
-        return f"{kind}-node" + ("'s" if m.group("poss") else "")   # adjective: "its GH200-node PPL"
+        # adjective: "its GH200-node PPL"
+        if m.group("poss"):
+            return f"{kind}-node" + "'s"
+        return f"{kind}-node"
     start = not before.strip() or re.search(r"(?:^|\n)\s*$|[.!?]\s+$|^#\s*$|\n#\s+$", before)
-    return ("The " if start else "the ") + target
+    if start:
+        return "The " + target
+    return "the " + target
 
 
 def scrub_text(text):
@@ -75,6 +87,15 @@ def scrub_text(text):
 
 
 def main(dest):
+    """
+    Scrub cluster names in every text file under the copy root, in place.
+
+    Inputs:
+        - dest (str): Root of the anonymized copy
+
+    Outputs:
+        - rc (int): Always 0
+    """
     changed = 0
     for dp, _, fns in os.walk(dest):
         for fn in sorted(fns):

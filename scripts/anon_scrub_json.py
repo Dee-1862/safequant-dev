@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+# Scrub identifying values from outputs/**/*.json inside an anonymized copy of the repo.
 """Scrub identifying values from outputs/**/*.json inside an anonymized COPY of the repo.
 Never run this on the real repo.
 
@@ -62,6 +62,22 @@ def _scrub_str(s):
     return HOST_RE.sub("<HOST>", s)
 
 
+def _scrub_dict_value(k, v):
+    """
+    Scrub one dict entry: scalar values under an identifying key are redacted.
+
+    Inputs:
+        - k (str): Dict key
+        - v: Value under that key (parsed JSON)
+
+    Outputs:
+        - v: "<REDACTED>" for a non-bool str/int/float under a redact key, else scrub(v)
+    """
+    if k.lower() in REDACT_KEYS and isinstance(v, (str, int, float)) and not isinstance(v, bool):
+        return "<REDACTED>"
+    return scrub(v)
+
+
 def scrub(obj):
     """
     Walk a parsed JSON value and redact identifying keys and strings.
@@ -75,9 +91,7 @@ def scrub(obj):
     if isinstance(obj, dict):
         # only scalar values are redacted; a container under such a key (e.g. "host": {...})
         # is walked instead
-        return {k: ("<REDACTED>" if k.lower() in REDACT_KEYS and isinstance(v, (str, int, float))
-                    and not isinstance(v, bool) else scrub(v))
-                for k, v in obj.items()}
+        return {k: _scrub_dict_value(k, v) for k, v in obj.items()}
     if isinstance(obj, list):
         return [scrub(v) for v in obj]
     if isinstance(obj, str):
@@ -102,6 +116,15 @@ def _indent(raw):
 
 
 def main(dest):
+    """
+    Scrub every JSON file under <dest>/outputs in place, rewriting only changed files.
+
+    Inputs:
+        - dest (str): Root of the anonymized copy
+
+    Outputs:
+        - rc (int): 1 if any file could not be parsed, else 0
+    """
     changed = bad = 0
     for dp, _, fns in os.walk(os.path.join(dest, "outputs")):
         for fn in sorted(fns):
@@ -124,7 +147,9 @@ def main(dest):
             changed += 1
             print("  scrubbed", os.path.relpath(f, dest))
     print(f"  {changed} JSON file(s) scrubbed in copy, {bad} not parsed")
-    return 1 if bad else 0
+    if bad:
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

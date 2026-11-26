@@ -12,6 +12,15 @@ DEFAULT_GLOB = str(Path(config.QM_ROOT) / "gptq" / "*-gptq*bit-g*")
 
 
 def fix(d):
+    """
+    Patch one AutoGPTQ checkpoint dir: link model.safetensors and add quantization_config.
+
+    Inputs:
+        - d (str or Path): Checkpoint directory
+
+    Outputs:
+        - None
+    """
     d = Path(d)
     cfgp, qcfgp = d / "config.json", d / "quantize_config.json"
     if not cfgp.exists() or not qcfgp.exists():

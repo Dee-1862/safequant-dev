@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+# Leak check: fail if any identifying string appears in an anonymized copy of the repo.
 """Fail (exit 1) if any identifying string appears in the anonymized copy.
 Case-insensitive substring match on file names and file contents (text as UTF-8,
 binary as latin-1 and UTF-16-LE). Also prints advisory notes about concrete
@@ -35,6 +35,15 @@ PLACEHOLDER_RE = re.compile(r"YOUR_|youruser|\$USER|<")
 
 
 def main(dest):
+    """
+    Scan file names and contents under the copy root for identifying strings.
+
+    Inputs:
+        - dest (str): Root of the anonymized copy
+
+    Outputs:
+        - rc (int): 1 if any identifying string was found, else 0
+    """
     low = [p.lower() for p in PATTERNS]
     hits = 0
     for dp, dns, fns in os.walk(dest):
@@ -82,7 +91,9 @@ def main(dest):
             for m in CLUSTER_RE.finditer(txt):
                 if not PLACEHOLDER_RE.search(m.group(0)):
                     print(f"  note: possible cluster path/host in {os.path.relpath(f, dest)} -> {m.group(0)}")
-    return 1 if hits else 0
+    if hits:
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

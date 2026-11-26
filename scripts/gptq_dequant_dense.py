@@ -1,25 +1,26 @@
 # Dense fp16 copy of a GPTQ-3 checkpoint, dequantized by unmodified auto-gptq 0.7.1.
-#
-#   $AGENV/bin/python scripts/gptq_dequant_dense.py --model phi3 [--bits 3]
-#
-# Why: gptqmodel 5.7.0 (sq_clean's GPTQ loader) unpacks 3-bit weights wrongly (PPL nan
-# in fp16, ~1e6 in bf16), while auto-gptq 0.7.1, which wrote the checkpoints, loads them
-# correctly (phi3 8.419 / llama7b 8.766 on 20 WikiText-2 windows). This writes the exact
-# fp16 weights auto-gptq computes, so sq_clean can evaluate GPTQ-3 cells as a plain fp16
-# model (core/model_loader.py, opt-in SQ_GPTQ_DENSE=1 for all bit widths, SQ_GPTQ3_DENSE=1 for 3-bit only).
-#
-# Method: load with AutoGPTQForCausalLM.from_quantized (qlinear_cuda torch path: weights =
-# scales[g_idx] * (q - zeros[g_idx]) in fp16, then x @ weights + bias). For each QuantLinear
-# an identity matrix is pushed through with the bias detached, which returns those weights
-# exactly; the module is replaced by nn.Linear(weight = weights.T, bias = bias).
-#
-# Checks (printed, and stored in sq_dequant_info.json):
-#   - per decoder layer + logits: max |auto-gptq output - dense output| on 4 real inputs
-#     (WikiText-2 test windows of 512 tokens); expected ~0
-#   - PPL on the first 20 WikiText-2 test windows (2048 tokens) with the auto-gptq model
-#     (reference for the sq_clean dense check)
-# Output: $QM_ROOT/gptq_dense/<model>-gptq<bits>bit-g128 (written to .partial, then renamed;
-# never overwrites).
+"""
+  $AGENV/bin/python scripts/gptq_dequant_dense.py --model phi3 [--bits 3]
+
+Why: gptqmodel 5.7.0 (sq_clean's GPTQ loader) unpacks 3-bit weights wrongly (PPL nan
+in fp16, ~1e6 in bf16), while auto-gptq 0.7.1, which wrote the checkpoints, loads them
+correctly (phi3 8.419 / llama7b 8.766 on 20 WikiText-2 windows). This writes the exact
+fp16 weights auto-gptq computes, so sq_clean can evaluate GPTQ-3 cells as a plain fp16
+model (core/model_loader.py, opt-in SQ_GPTQ_DENSE=1 for all bit widths, SQ_GPTQ3_DENSE=1 for 3-bit only).
+
+Method: load with AutoGPTQForCausalLM.from_quantized (qlinear_cuda torch path: weights =
+scales[g_idx] * (q - zeros[g_idx]) in fp16, then x @ weights + bias). For each QuantLinear
+an identity matrix is pushed through with the bias detached, which returns those weights
+exactly; the module is replaced by nn.Linear(weight = weights.T, bias = bias).
+
+Checks (printed, and stored in sq_dequant_info.json):
+  - per decoder layer + logits: max |auto-gptq output - dense output| on 4 real inputs
+    (WikiText-2 test windows of 512 tokens); expected ~0
+  - PPL on the first 20 WikiText-2 test windows (2048 tokens) with the auto-gptq model
+    (reference for the sq_clean dense check)
+Output: $QM_ROOT/gptq_dense/<model>-gptq<bits>bit-g128 (written to .partial, then renamed;
+never overwrites).
+"""
 import argparse
 import datetime
 import json
@@ -72,7 +73,12 @@ def dense_weight(mod):
         w_t = mod(eye)                      # (in, out) = scales[g_idx] * (q - zeros[g_idx])
     finally:
         mod.bias = bias
-    return w_t.t().contiguous(), (bias.detach().clone() if bias is not None else None)
+    weight = w_t.t().contiguous()
+    if bias is not None:
+        bias_copy = bias.detach().clone()
+    else:
+        bias_copy = None
+    return weight, bias_copy
 
 
 @torch.no_grad()
@@ -89,11 +95,40 @@ def layer_outputs(hf, inputs):
     """
     layers = hf.model.layers
     outs = []
+
+    def make_capture_hook(i):
+        """
+        Build a forward hook that stores layer i's hidden state in cap (fp32, CPU).
+
+        Inputs:
+            - i (int): Layer index used as the cap key
+
+        Outputs:
+            - capture_hook (callable): Forward hook (module, args, output) -> None
+        """
+        def capture_hook(m, a, o):
+            """
+            Store the layer output (first element of a tuple output) in cap[i].
+
+            Inputs:
+                - m (nn.Module): Hooked layer
+                - a (tuple): Layer positional inputs
+                - o (Tensor or tuple): Layer output
+
+            Outputs:
+                - None
+            """
+            if isinstance(o, tuple):
+                hidden = o[0]
+            else:
+                hidden = o
+            cap.__setitem__(i, hidden.float().cpu())
+        return capture_hook
+
     for ids in inputs:
         cap = {}
-        hooks = [l.register_forward_hook(
-            (lambda i: lambda m, a, o: cap.__setitem__(i, (o[0] if isinstance(o, tuple) else o).float().cpu()))(i))
-            for i, l in enumerate(layers)]
+        hooks = [l.register_forward_hook(make_capture_hook(i))
+                 for i, l in enumerate(layers)]
         logits = hf(input_ids = ids).logits.float().cpu()
         for h in hooks:
             h.remove()
@@ -102,6 +137,15 @@ def layer_outputs(hf, inputs):
 
 
 def main():
+    """
+    Dequantize one GPTQ checkpoint to a dense fp16 model, check it, and save it.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser(description = "Dense fp16 copy of a GPTQ checkpoint via auto-gptq.")
     ap.add_argument("--model", required = True)
     ap.add_argument("--bits", type = int, default = 3)

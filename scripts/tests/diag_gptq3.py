@@ -1,15 +1,16 @@
 # Diagnose NaN PPL on rebuilt GPTQ-3 checkpoints (prints only; writes nothing to outputs/).
-#
-#   python scripts/tests/diag_gptq3.py --model phi3 --method gptqmodel --dtype fp16   (sq_clean)
-#   python scripts/tests/diag_gptq3.py --model phi3 --method gptqmodel --dtype bf16   (sq_clean)
-#   $AGENV/bin/python scripts/tests/diag_gptq3.py --model phi3 --method autogptq      (sq_autogptq)
-#
-# Same 20 WikiText-2 test windows (2048 tokens) for every method. gptqmodel = the
-# pipeline's path (transformers GPTQConfig -> optimum -> gptqmodel, act_group_aware
-# shim as in core/model_loader.py); autogptq = auto-gptq 0.7.1's own from_quantized
-# (checks the checkpoint independently of gptqmodel). On window 0 every module is
-# hooked to report the first one whose output is non-finite and the largest |value|
-# entering it.
+"""
+  python scripts/tests/diag_gptq3.py --model phi3 --method gptqmodel --dtype fp16   (sq_clean)
+  python scripts/tests/diag_gptq3.py --model phi3 --method gptqmodel --dtype bf16   (sq_clean)
+  $AGENV/bin/python scripts/tests/diag_gptq3.py --model phi3 --method autogptq      (sq_autogptq)
+
+Same 20 WikiText-2 test windows (2048 tokens) for every method. gptqmodel = the
+pipeline's path (transformers GPTQConfig -> optimum -> gptqmodel, act_group_aware
+shim as in core/model_loader.py); autogptq = auto-gptq 0.7.1's own from_quantized
+(checks the checkpoint independently of gptqmodel). On window 0 every module is
+hooked to report the first one whose output is non-finite and the largest |value|
+entering it.
+"""
 import argparse
 import math
 import sys
@@ -58,6 +59,16 @@ def load_gptqmodel(path, bits, dtype):
         _orig = _oq.GPTQQuantizer.__init__
 
         def _init(self, *a, **kw):
+            """
+            GPTQQuantizer.__init__ wrapper that forces act_group_aware=False.
+
+            Inputs:
+                - *a: Positional arguments passed through
+                - **kw: Keyword arguments passed through (act_group_aware overridden)
+
+            Outputs:
+                - None
+            """
             kw["act_group_aware"] = False
             _orig(self, *a, **kw)
         _oq.GPTQQuantizer.__init__ = _init
@@ -149,15 +160,44 @@ def first_nonfinite(model, ids):
     hooks = []
 
     def mk(name):
+        """
+        Build the forward hook for one named module.
+
+        Inputs:
+            - name (str): Module name used in the report
+
+        Outputs:
+            - hook (callable): Forward hook (module, inputs, output) -> None
+        """
         def hook(mod, inp, out):
+            """
+            Record the first non-finite output (with max |input|) or the last finite one.
+
+            Inputs:
+                - mod (nn.Module): Hooked module
+                - inp (tuple): Module positional inputs
+                - out (Tensor or tuple or list): Module output
+
+            Outputs:
+                - None
+            """
             if found:
                 return
-            t = out[0] if isinstance(out, (tuple, list)) else out
+            if isinstance(out, (tuple, list)):
+                t = out[0]
+            else:
+                t = out
             if not torch.is_tensor(t):
                 return
             if not torch.isfinite(t).all():
-                xin = inp[0] if inp and torch.is_tensor(inp[0]) else None
-                amax = float(xin.float().abs().max()) if xin is not None and torch.isfinite(xin).all() else float("nan")
+                if inp and torch.is_tensor(inp[0]):
+                    xin = inp[0]
+                else:
+                    xin = None
+                if xin is not None and torch.isfinite(xin).all():
+                    amax = float(xin.float().abs().max())
+                else:
+                    amax = float("nan")
                 found.append((name, type(mod).__name__, amax, str(t.dtype)))
             else:
                 last_ok[0] = (name, float(t.float().abs().max()))
@@ -169,7 +209,11 @@ def first_nonfinite(model, ids):
         model(input_ids = ids)
     for h in hooks:
         h.remove()
-    return (found[0] if found else None), last_ok[0]
+    if found:
+        first = found[0]
+    else:
+        first = None
+    return first, last_ok[0]
 
 
 def ppl(model, tok, text, n_windows, seq_len = 2048):
@@ -201,10 +245,23 @@ def ppl(model, tok, text, n_windows, seq_len = 2048):
             lp = torch.log_softmax(logits[:-1].float(), dim = -1)
             nll += -lp.gather(1, chunk[0, 1:].unsqueeze(1)).sum().item()
             cnt += chunk.shape[1] - 1
-    return math.exp(nll / cnt) if cnt else float("nan"), bad, n, enc
+    if cnt:
+        ppl_value = math.exp(nll / cnt)
+    else:
+        ppl_value = float("nan")
+    return ppl_value, bad, n, enc
 
 
 def main():
+    """
+    Load one GPTQ checkpoint by the chosen method and report its PPL and first non-finite module.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
     ap.add_argument("--bits", type = int, default = 3)
@@ -220,7 +277,11 @@ def main():
             gv = f" {_v('gptqmodel')}"
         except Exception:
             gv = " ?"
-    tag = f"{a.model} gptq{a.bits} | {a.method}{gv}" + (f" {a.dtype}" if a.method == "gptqmodel" else " fp16")
+    if a.method == "gptqmodel":
+        dtype_note = f" {a.dtype}"
+    else:
+        dtype_note = " fp16"
+    tag = f"{a.model} gptq{a.bits} | {a.method}{gv}" + dtype_note
     print(f"=== {tag} | {path}")
     t0 = time.time()
     try:

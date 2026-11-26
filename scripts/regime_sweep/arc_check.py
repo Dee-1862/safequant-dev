@@ -1,12 +1,13 @@
 # ARC-Challenge accuracy of one quantized cell, next to the paper value and chance.
-#
-#   python scripts/regime_sweep/arc_check.py --model llama7b --quantizer gptq2 --tag rebuilt_gptqmodel
-#
-# Same scorer and items as the paper: core.restoration.measure_arc (summed choice
-# log-probs) on the first --n_reasoning items of load_arc_challenge (paper: 100, from
-# restoration_sweep_<m>_<q>.json). Writes outputs/regime_sweep/arc_check_<m>_<q>_<tag>.json
-# (new name; refuses to overwrite) and prints accuracy with a Wilson 95% interval,
-# the paper's quantized and FP32 ARC, and chance (25%, 4-way).
+"""
+  python scripts/regime_sweep/arc_check.py --model llama7b --quantizer gptq2 --tag rebuilt_gptqmodel
+
+Same scorer and items as the paper: core.restoration.measure_arc (summed choice
+log-probs) on the first --n_reasoning items of load_arc_challenge (paper: 100, from
+restoration_sweep_<m>_<q>.json). Writes outputs/regime_sweep/arc_check_<m>_<q>_<tag>.json
+(new name; refuses to overwrite) and prints accuracy with a Wilson 95% interval,
+the paper's quantized and FP32 ARC, and chance (25%, 4-way).
+"""
 import argparse
 import json
 import math
@@ -68,6 +69,15 @@ def paper_arc(model, quant):
 
 
 def main():
+    """
+    Measure ARC-Challenge for one quantized cell, save it and print it next to the paper value.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser(description = "ARC-Challenge accuracy for one quantized cell.")
     ap.add_argument("--model", required = True)
     ap.add_argument("--quantizer", required = True)
@@ -95,7 +105,11 @@ def main():
     print(f"\n  {args.model} {args.quantizer}  ARC = {acc:.1f}%  (95% CI {lo:.1f}-{hi:.1f}, n={len(items)})")
     print(f"  paper: quant {q_paper}  fp32 {fp_paper}   chance {CHANCE:.0f}%")
     near = lo <= CHANCE <= hi
-    print(f"  chance (25%) inside the 95% CI: {'yes' if near else 'no'}")
+    if near:
+        near_word = "yes"
+    else:
+        near_word = "no"
+    print(f"  chance (25%) inside the 95% CI: {near_word}")
     print(f"  saved {path}")
 
 

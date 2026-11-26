@@ -1,13 +1,14 @@
 # Compare a rebuilt checkpoint's WikiText-2 PPL with the paper value.
-#
-#   python scripts/regime_sweep/compare_ppl_rebuilt.py --model phi3 --quant gptq4 --tag rebuilt
-#
-# Reads outputs/regime_sweep/wikitext_ppl_<m>_<q>_wikitext2_ppl_<tag>.json (the rebuilt
-# run) and the untagged paper file wikitext_ppl_<m>_<q>_wikitext2_ppl.json, prints both
-# with the relative difference, and warns if it exceeds --tol percent (default 2). The
-# fp32 row is printed too when the tagged run measured fp32 (environment control: if
-# fp32 also moves, the difference is the Delta environment, not the checkpoint).
-# Read-only; always exits 0 unless a file is missing (exit 1).
+"""
+  python scripts/regime_sweep/compare_ppl_rebuilt.py --model phi3 --quant gptq4 --tag rebuilt
+
+Reads outputs/regime_sweep/wikitext_ppl_<m>_<q>_wikitext2_ppl_<tag>.json (the rebuilt
+run) and the untagged paper file wikitext_ppl_<m>_<q>_wikitext2_ppl.json, prints both
+with the relative difference, and warns if it exceeds --tol percent (default 2). The
+fp32 row is printed too when the tagged run measured fp32 (environment control: if
+fp32 also moves, the difference is the Delta environment, not the checkpoint).
+Read-only; always exits 0 unless a file is missing (exit 1).
+"""
 import argparse
 import json
 import math
@@ -41,6 +42,15 @@ def _load(model, quant, variant):
 
 
 def main():
+    """
+    Print rebuilt vs reference WikiText-2 PPL per cell and exit 1 if a file is missing.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None (exits with status 1 if a file is missing, else 0)
+    """
     ap = argparse.ArgumentParser(description = "Rebuilt vs paper WikiText-2 PPL.")
     ap.add_argument("--model", required = True)
     ap.add_argument("--quant", required = True)
@@ -54,11 +64,19 @@ def main():
     rows, warn, missing = [], [], False
     for q in (args.quant, "fp32"):
         new, pn = _load(args.model, q, f"wikitext2_ppl_{args.tag}")
-        old, po = _load(args.model, q, f"wikitext2_ppl_{args.ref_tag}" if args.ref_tag else "wikitext2_ppl")
+        if args.ref_tag:
+            ref_variant = f"wikitext2_ppl_{args.ref_tag}"
+        else:
+            ref_variant = "wikitext2_ppl"
+        old, po = _load(args.model, q, ref_variant)
         if new is None and q == "fp32":
             continue  # fp32 is only measured in some rebuilt jobs
         if new is None or old is None:
-            print(f"  !! missing: {pn if new is None else po}")
+            if new is None:
+                missing_path = pn
+            else:
+                missing_path = po
+            print(f"  !! missing: {missing_path}")
             missing = True
             continue
         a, b = new.get("wikitext2_ppl"), old.get("wikitext2_ppl")
@@ -87,14 +105,20 @@ def main():
     ref = args.ref_tag or "paper"
     print(f"  {args.model:14s} {'cell':6s} {args.tag[:9]:>9s} {ref[:13]:>13s} {'diff':>8s}")
     for q, a, b, d, flag in rows:
+        if flag:
+            warn_note = '  <-- WARN >' + format(args.tol, 'g') + '%'
+        else:
+            warn_note = ''
         print(f"  {args.model:14s} {q:6s} {a:9.3f} {b:13.3f} {d:+7.2f}%"
-              f"{'  <-- WARN >' + format(args.tol, 'g') + '%' if flag else ''}")
+              f"{warn_note}")
     if warn:
         print(f"  WARNING: rebuilt PPL differs from {ref} by more than {args.tol:g}%: "
               + "; ".join(warn))
     elif rows and not missing:
         print(f"  OK: within {args.tol:g}% of {ref}.")
-    sys.exit(1 if missing else 0)
+    if missing:
+        sys.exit(1)
+    sys.exit(0)
 
 
 if __name__ == "__main__":

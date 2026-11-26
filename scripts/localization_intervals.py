@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+# rho intervals for the localization tables (Tables 5, 6, 7), CPU only.
 """rho intervals for the localization tables (Tables 5, 6, 7). CPU only.
 
     python scripts/localization_intervals.py            # markdown tables
@@ -90,7 +90,9 @@ def rho_point(q, c, fp):
         - rho (float or None): 100 (q - c) / (q - fp), None if there is no damage
     """
     dmg = q - fp
-    return None if dmg == 0 else 100.0 * (q - c) / dmg
+    if dmg == 0:
+        return None
+    return 100.0 * (q - c) / dmg
 
 
 def rho_unpaired(q, c, fp, n):
@@ -154,16 +156,30 @@ def _row(label, d, paired, qkey, cond, n, cond_flags = None, asr_override = None
     """
     asr = d["asr_per_condition"]
     q, fp = asr[qkey], asr["fp32"]
-    c = asr_override if asr_override is not None else asr[cond]
+    if asr_override is not None:
+        c = asr_override
+    else:
+        c = asr[cond]
     if paired:
-        cf = cond_flags if cond_flags is not None else d["flags_by_cond"][cond]
+        if cond_flags is not None:
+            cf = cond_flags
+        else:
+            cf = d["flags_by_cond"][cond]
         ci, method = rho_paired(d["flags_by_cond"], qkey, cf), "paired bootstrap"
     else:
         ci, method = rho_unpaired(q, c, fp, n), "unpaired (conservative)"
     pt = rho_point(q, c, fp)
+    if pt is None:
+        rho_pct = None
+    else:
+        rho_pct = round(pt)
+    if ci is None:
+        ci95 = None
+    else:
+        ci95 = [round(ci[0]), round(ci[1])]
     return {
-        "row": label, "asr": round(c, 1), "rho_pct": None if pt is None else round(pt),
-        "ci95": None if ci is None else [round(ci[0]), round(ci[1])], "method": method,
+        "row": label, "asr": round(c, 1), "rho_pct": rho_pct,
+        "ci95": ci95, "method": method,
     }
 
 
@@ -269,14 +285,20 @@ def table7():
         rows.append(_row(f"matched read, random mean ({len(seeds)} seeds)", d, paired, "quant",
                          seeds[0], n, cond_flags = mean_flags, asr_override = mean_asr))
         rho_seeds = [rho_point(asr["quant"], asr[k], asr["fp32"]) for k in seeds]
+        if len(seeds) > 1:
+            asr_sd = round(statistics.stdev(asr[k] for k in seeds), 1)
+            rho_sd = round(statistics.stdev(rho_seeds), 1)
+        else:
+            asr_sd = None
+            rho_sd = None
         out[m] = {
             "label": label, "source": Path(src).relative_to(ROOT).as_posix(),
             "damage_pp": round(asr["quant"] - asr["fp32"], 1), "rows": rows,
             "random_subsets": {
                 "n_seeds": len(seeds),
                 "asr_mean": round(mean_asr, 1),
-                "asr_sd": round(statistics.stdev(asr[k] for k in seeds), 1) if len(seeds) > 1 else None,
-                "rho_sd": round(statistics.stdev(rho_seeds), 1) if len(seeds) > 1 else None,
+                "asr_sd": asr_sd,
+                "rho_sd": rho_sd,
             },
         }
     return out
@@ -323,7 +345,10 @@ def to_markdown(res):
             L.append("| Restoration | ASR | rho % | 95% CI | interval |")
             L.append("|---|---:|---:|---|---|")
             for r in blk["rows"]:
-                ci = "--" if not r["ci95"] else f"[{r['ci95'][0]}, {r['ci95'][1]}]"
+                if not r["ci95"]:
+                    ci = "--"
+                else:
+                    ci = f"[{r['ci95'][0]}, {r['ci95'][1]}]"
                 L.append(f"| {r['row']} | {r['asr']} | {r['rho_pct']} | {ci} | {r['method']} |")
             rs = blk.get("random_subsets")
             if rs:
@@ -333,11 +358,23 @@ def to_markdown(res):
 
 
 def main():
+    """
+    Print the Tables 5-7 rho intervals as markdown, or JSON with --json.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser(description = "rho intervals for Tables 5-7 (CPU only).")
     ap.add_argument("--json", action = "store_true", help = "print JSON instead of markdown")
     args = ap.parse_args()
     res = collect()
-    print(json.dumps(res, indent = 2) if args.json else to_markdown(res))
+    if args.json:
+        print(json.dumps(res, indent = 2))
+    else:
+        print(to_markdown(res))
 
 
 if __name__ == "__main__":
