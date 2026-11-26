@@ -69,12 +69,12 @@ desc_act, sym, damp_percent) into `config.json`.
 gptqmodel as the backend. The loader sets `GPTQMODEL_FORCE_BACKEND=torch` (pure-PyTorch
 kernels, no Triton/ExLlama build needed). It also patches optimum's
 `act_group_aware` default, which gptqmodel rejects for act-order checkpoints.
-Recorded versions in the Bridges-2 `sq_clean` (the paper runs): transformers 4.57,
+Recorded versions in the H100 environment (`sq_clean`), used for the paper runs: transformers 4.57,
 optimum 2.2.0, gptqmodel 7.1.0.
 
-**Delta / DeltaAI `sq_clean` uses gptqmodel 5.7.0, not 7.1.0.** gptqmodel 6.0 and later
+**The GH200 environment (`sq_clean`) uses gptqmodel 5.7.0, not 7.1.0.** gptqmodel 6.0 and later
 (7.1.0 included) declare `transformers>=5.4`, which conflicts with the transformers 4.57
-pin the whole evaluation stack is recorded on; the Bridges env presumably got 7.1.0 in
+pin the whole evaluation stack is recorded on; the H100 environment presumably got 7.1.0 in
 without its dependency check. 5.7.0 is the newest release whose requirements accept
 transformers 4.57.* (`transformers>=4.57.1`; 5.8.0 already needs `>=5.2`), so
 `scripts/make_envs.sh` installs it with its dependencies under a constraints file
@@ -86,7 +86,7 @@ The paper's GPTQ checkpoints themselves are built with auto-gptq 0.7.1 (`sq_auto
 `GPTQ_BACKEND=gptqmodel` (fallback builder) would use this 5.7.0 and is recorded in each
 checkpoint's `sq_build_info.json`.
 
-## AWQ loading with transformers 4.57 (Delta / DeltaAI)
+## AWQ loading with transformers 4.57 (on the GH200 nodes)
 
 transformers loads AWQ checkpoints through autoawq. autoawq 0.2.x (0.2.9 is the last,
 deprecated release) imports `transformers.activations.PytorchGELUTanh` when the package is
@@ -100,13 +100,13 @@ list in `awq/quantize/scale.py` (quantization time, GELU models); Llama, Qwen, M
 Phi-3 use SiLU, so for these models the alias only lets the import succeed.
 
 Kernels: autoawq's CUDA kernels (`autoawq-kernels`, module `awq_ext`) publish x86_64 and
-Windows wheels only. On aarch64 (DeltaAI GH200) `WQLinear_GEMM` uses autoawq's Triton path
+Windows wheels only. On aarch64 (the GH200 nodes) `WQLinear_GEMM` uses autoawq's Triton path
 instead (Triton dequantize + fp16 matmul for >= 1024 tokens per batch, Triton GEMM below
-that). Bridges used `awq_ext`, so AWQ numerics can differ slightly; the reviewer runs check
+that). The H100 nodes used `awq_ext`, so AWQ numerics can differ slightly; the reviewer runs check
 each AWQ cell's WikiText-2 PPL against the paper (`scripts/queue.sh --awq-ppl`,
 tag `delta`), warning above 2%.
 
-## GPTQ on Delta / DeltaAI: dense weights dequantized by auto-gptq
+## GPTQ on the GH200 nodes: dense weights dequantized by auto-gptq
 
 gptqmodel 5.7.0, the GPTQ loader in `sq_clean`, unpacks 3-bit checkpoints wrongly on this
 stack. Its 3-bit path (`TorchQuantLinear`) gives PPL `nan` in fp16 and around 1e6 in bf16
@@ -115,7 +115,7 @@ checkpoints themselves are correct: auto-gptq 0.7.1, which wrote them, loads the
 phi3 8.419 and llama7b 8.766 on the first 20 WikiText-2 test windows (paper, full test
 set: 8.465 and 8.770). gptqmodel 5.6.12 has the same 3-bit fault; 5.4.2, 5.0.0 and 4.2.5
 do not work with optimum 2.2.0. 4-bit and 2-bit load correctly (phi3 2-bit: gptqmodel
-535.21 vs auto-gptq 535.81 on the same windows). Bridges ran gptqmodel 7.1.0.
+535.21 vs auto-gptq 535.81 on the same windows). The H100 nodes ran gptqmodel 7.1.0.
 
 `scripts/gptq_dequant_dense.py --bits <b>` (run in `sq_autogptq`) loads each
 checkpoint with unmodified auto-gptq 0.7.1, pushes an identity matrix through every
@@ -130,7 +130,7 @@ through the same auto-gptq dequantization) or `SQ_GPTQ3_DENSE=1` (GPTQ-3 only). 
 dense copy is an error, not a fallback to gptqmodel. Every result saved after such a load
 carries `manifest.load_info` naming the dense copy, the bit width, the source checkpoint
 and the dequantization checks. In Python both default off.
-On Delta, `scripts/_env.sh` sets `SQ_GPTQ_DENSE=1` for every job whenever
+On the GH200 nodes, `scripts/_env.sh` sets `SQ_GPTQ_DENSE=1` for every job whenever
 `$QM_ROOT/gptq_dense` exists, so all GPTQ cells (2/3/4-bit) load through auto-gptq's
 dequantization; `SQ_GPTQ_DENSE=0` restores the gptqmodel path. Result tags follow the
 load path: `rebuilt` = dense copy of a self-built checkpoint, `rebuilt_gptqmodel` = the same

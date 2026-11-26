@@ -383,9 +383,9 @@ Tests per Table 1 cell. Split-median: median over layers of the refit cosine, on
 X5 (random prompt subsets): not run; variance is covered by the repeated runs (X6) and the five random parameter-matched subsets (Table 7 reruns).
 
 
-### X6: same-prompt repeats (AQLM-2; rep1-rep3 on Delta)
+### X6: same-prompt repeats (AQLM-2; rep1-rep3 on the GH200 nodes)
 
-Spread = rep1-rep3 only (one environment). The two paper runs (Bridges: the headline run and the restoration sweep behind Table 3) are listed separately and are not part of the mean +/- sd.
+Spread = rep1-rep3 only (one environment). The two paper runs (on the H100 nodes: the headline run and the restoration sweep behind Table 3) are listed separately and are not part of the mean +/- sd.
 
 | Cell | Run | quant ASR | +Write ASR | +Read ASR | +Both ASR | rho read % | rho write % |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -404,7 +404,7 @@ Spread = rep1-rep3 only (one environment). The two paper runs (Bridges: the head
 
 ### Collapsed cells (rebuilt checkpoints)
 
-DeltaAI rebuilds on the dense GPTQ path, NOT the paper's Bridges checkpoints (the GPTQ-2 rebuilds differ a lot). Selectivity comes only from each cell's own real/shuffled pair; Table 1 a_min is shown for reference, a large gap is expected.
+The GH200-node rebuilds on the dense GPTQ path, NOT the paper's H100-node checkpoints (the GPTQ-2 rebuilds differ a lot). Selectivity comes only from each cell's own real/shuffled pair; Table 1 a_min is shown for reference, a large gap is expected.
 
 | Cell (rebuilt) | ARC % [95% CI] | real acc mean / min | shuffled acc mean / max | selectivity mean | X2 best layer | XSTest spec / recall (residual) | surface recall | Table 1 a_min |
 |---|---|---|---|---:|---|---|---:|---:|

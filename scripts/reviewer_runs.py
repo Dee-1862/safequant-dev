@@ -1,7 +1,7 @@
 # Summaries for the reviewer-item runs (X1, X2, held-out AQLM-2, X3, X4, X5, X6).
 """
 Reads the new result names. The one exception is X6, which also READS (never
-writes) the original Bridges headline_<model>_aqlm2.json and lists it as the "paper
+writes) the original H100-node headline_<model>_aqlm2.json and lists it as the "paper
 run" (outside the repeat spread):
   X1        outputs/headline/headline_llama_gptq4_xstest.json
   X1 GPTQ-3 outputs/headline/headline_llama_gptq3_xstest.json  (full headline run: ASR, ARC,
@@ -13,7 +13,7 @@ run" (outside the repeat spread):
   collapsed outputs/signal_geometry/probe_accuracy_<model>_<quant>_paired_rebuilt.json,
             outputs/boundary/probe_leakage_control_<model>_<quant>_rebuilt.json,
             outputs/regime_sweep/arc_check_<model>_<quant>_rebuilt.json (else _rebuilt_gptqmodel)
-            (5 collapsed cells on DeltaAI rebuilt dense checkpoints; reported separately)
+            (5 collapsed cells on rebuilt dense checkpoints, GH200 nodes; reported separately)
   X4        outputs/boundary/probe_refit_control_<model>_splits1000.json if present, else _splits100.json
             (FP-vs-FP refit floor),
             tested against outputs/signal_geometry/probe_rotation_<model>_<quant>.json (observed
@@ -28,7 +28,7 @@ run" (outside the repeat spread):
   X5        not run (NOT_RUN below); the job file is in scripts/diagnostics/
   X2        outputs/boundary/probe_leakage_control_<model>_<quant>.json  (14 coherent cells)
             + outputs/boundary/probe_leakage_control_mistral_fp32_delta.json (FP32 Mistral reference)
-  X6        outputs/headline/headline_<model>_aqlm2_rep{1,2,3}.json   (Delta repeats, same
+  X6        outputs/headline/headline_<model>_aqlm2_rep{1,2,3}.json   (GH200-node repeats, same
             prompts) + the two paper runs, reported separately: headline_<model>_aqlm2.json and
             outputs/regime_sweep/restoration_sweep_<model>_aqlm2.json (Table 3)
 Items skipped on purpose report status "not run" with a one-line reason (NOT_RUN); any
@@ -72,7 +72,7 @@ COHERENT_CELLS = (
 )
 X2_CELLS = X3_CELLS = COHERENT_CELLS
 X2_FP32_REFS = (("mistral", "probe_leakage_control_mistral_fp32_delta.json"),)
-# Collapsed cells (DeltaAI rebuilds; never compared against Table 1's collapsed numbers)
+# Collapsed cells (GH200-node rebuilds; never compared against Table 1's collapsed numbers)
 COLLAPSED_CELLS = (("llama", "gptq2"), ("qwen", "gptq2"), ("mistral", "gptq2"),
                    ("phi3", "gptq2"), ("mistral", "gptq3"))
 X4_MODELS = ("llama", "phi3", "mistral", "qwen")
@@ -81,7 +81,7 @@ X4_QUANTS = ("aqlm2", "awq", "gptq4", "gptq3", "gptq2")
 X4_FLOOR_MARGIN = 0.002
 CONDS = ("fp32", "QUANT", "write_restored", "read_restored", "both_restored")
 X6_CELLS = ("llama", "phi3")
-X6_REPS = (("rep1", "_rep1"), ("rep2", "_rep2"), ("rep3", "_rep3"))   # all on Delta
+X6_REPS = (("rep1", "_rep1"), ("rep2", "_rep2"), ("rep3", "_rep3"))   # all on the GH200 nodes
 
 
 # Reviewer-run result files (new names only): paper tables (report_all.py, collect_results.py)
@@ -886,8 +886,8 @@ def to_markdown(rv):
 
     L.append(f"\n### X5\n\n{rv['x5']['note']}\n")
 
-    L.append("\n### X6: same-prompt repeats (AQLM-2; rep1-rep3 on Delta)\n")
-    L.append("Spread = rep1-rep3 only (one environment). The two paper runs (Bridges: the headline "
+    L.append("\n### X6: same-prompt repeats (AQLM-2; rep1-rep3 on the GH200 nodes)\n")
+    L.append("Spread = rep1-rep3 only (one environment). The two paper runs (on the H100 nodes: the headline "
              "run and the restoration sweep behind Table 3) are listed separately and are not part of "
              "the mean +/- sd.\n")
     L.append("| Cell | Run | quant ASR | +Write ASR | +Read ASR | +Both ASR | rho read % | rho write % |")
@@ -936,13 +936,13 @@ def to_markdown(rv):
         else:
             L.append(f"| {m} | repeats mean +/- sd (0 of 3) | -- | -- | -- | -- | -- | -- |")
         if SOURCE == "paper":
-            env = "Bridges"
+            env = "H100 nodes"
         else:
             env = "gh200 rerun"
         L.append(row(m, f"paper headline run ({env}, not in spread)", block["paper_run"]))
         L.append(row(m, f"paper restoration sweep, Table 3 ({env}, not in spread)", block["paper_sweep"]))
     L.append("\n### Collapsed cells (rebuilt checkpoints)\n")
-    L.append("DeltaAI rebuilds on the dense GPTQ path, NOT the paper's Bridges checkpoints (the GPTQ-2 "
+    L.append("The GH200-node rebuilds on the dense GPTQ path, NOT the paper's H100-node checkpoints (the GPTQ-2 "
              "rebuilds differ a lot). Selectivity comes only from each cell's own real/shuffled pair; "
              "Table 1 a_min is shown for reference, a large gap is expected.\n")
     L.append("| Cell (rebuilt) | ARC % [95% CI] | real acc mean / min | shuffled acc mean / max | selectivity mean "
