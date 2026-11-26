@@ -129,8 +129,8 @@ fi
 # Checked even in --dry-run, before anything is submitted.
 if [[ $SKIP_SETUP -eq 0 && -n "${SLURM_CPU_PARTITION:-}" && -z "${SLURM_CPU_ACCOUNT:-}" ]]; then
   echo "ERROR: SLURM_CPU_PARTITION=${SLURM_CPU_PARTITION} is set but SLURM_CPU_ACCOUNT is not." >&2
-  echo "       Delta's CPU partitions need the CPU allocation account (see 'accounts';" >&2
-  echo "       usually ends in -delta-cpu). Set SLURM_CPU_ACCOUNT in .env, or unset" >&2
+  echo "       CPU partitions need the CPU allocation account (see the cluster's account" >&2
+  echo "       tool, often 'accounts'). Set SLURM_CPU_ACCOUNT in .env, or unset" >&2
   echo "       SLURM_CPU_PARTITION to run setup on the GPU partition. Nothing was submitted." >&2
   exit 1
 fi
