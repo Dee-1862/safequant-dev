@@ -1,4 +1,4 @@
-# Table 2: 14-cell FP/quant/+W/+R/+Both restoration matrix.
+# Front Matter
 import argparse
 import gc
 import math

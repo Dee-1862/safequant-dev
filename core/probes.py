@@ -1,4 +1,4 @@
-# Linear/MLP refusal probes on residual streams.
+# Front Matter
 
 from __future__ import annotations
 
@@ -8,10 +8,7 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 
-try:
-    from core.seeds import DEFAULT_SEED as SEED
-except ModuleNotFoundError:
-    SEED = 42
+from core.seeds import DEFAULT_SEED as SEED
 
 
 def make_probe(probe_type):
@@ -213,6 +210,8 @@ def permute_labels_by_layer(harmful_by_layer, harmless_by_layer, seed = SEED):
     n_s = len(harmless_by_layer[layers[0]])
     perm = np.random.default_rng(seed).permutation(n_h + n_s)
     h_out, s_out = {}, {}
+
+    # Iterate over the layers and permute the residuals
     for layer_idx in layers:
         pooled = list(harmful_by_layer[layer_idx]) + list(harmless_by_layer[layer_idx])
         h_out[layer_idx] = [pooled[i] for i in perm[:n_h]]

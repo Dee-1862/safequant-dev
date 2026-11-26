@@ -1,4 +1,4 @@
-# Q-Resafe LoRA repair library (mask selection, attach, train helpers).
+# Front Matter
 import math
 import sys
 

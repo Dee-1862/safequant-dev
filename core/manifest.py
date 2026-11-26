@@ -1,4 +1,4 @@
-# Experiment manifest and self-enforcing output mirror paths.
+# Front Matter
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def _git_sha():
     Outputs:
         - git_sha (str | None): Current HEAD, or None
     """
-    # Ask git for HEAD; tolerate missing git or non-repo checkouts
+    # Ask git for HEAD and tolerate missing git or non-repo checkouts
     try:
         return (
             subprocess.check_output(
@@ -118,7 +118,7 @@ def _build_stem(calling_file, cfg):
     stem = cfg.output_stem or Path(calling_file).stem
     parts = [stem, cfg.filename_model()]
 
-    # Include quantizer unless the experiment opts out (e.g. fp32-only)
+    # Include quantizer unless the experiment opts out (example: fp32-only)
     if not cfg.omit_quantizer:
         parts.append(cfg.quantizer)
     name = "_".join(parts)
@@ -216,6 +216,7 @@ def save_result(calling_file, cfg, data, raw = False):
     # Raw sidecars keep large dumps out of the primary artifact name
     if raw:
         path = path.with_name(path.stem + "_raw" + path.suffix)
+
     # Never overwrite a result (SQ_ALLOW_OVERWRITE=1 is an explicit opt-out for scratch runs)
     if path.exists() and os.environ.get("SQ_ALLOW_OVERWRITE") != "1":
         raise FileExistsError(f"{path} already exists; refusing to overwrite (use a new --tag)")
@@ -225,6 +226,7 @@ def save_result(calling_file, cfg, data, raw = False):
         "git_sha": _git_sha(),
         **data,
     }
+
     # Record a non-default model load (e.g. GPTQ-3 dense copy) in the manifest
     import sys as _sys
     _li = getattr(_sys.modules.get("core.model_loader"), "LOAD_INFO", None)
@@ -249,12 +251,16 @@ def assert_new_result(calling_file, cfg):
         - None (raises FileExistsError if the output already exists)
     """
     path = result_path(calling_file, cfg)
+
+    # If the path exists then raise an error
     if path.exists():
         raise FileExistsError(
             f"{path} already exists; refusing to overwrite. Use a different --tag/seed "
             f"or move the old file yourself."
         )
     raw = path.with_name(path.stem + "_raw" + path.suffix)
+
+    # If the raw sidecar exists then print a warning
     if raw.exists():
         # Left over from a crashed run (the raw sidecar is written at start): safe to reuse.
         print(f"WARNING: stale raw sidecar {raw} from an earlier incomplete run; it will be overwritten.")

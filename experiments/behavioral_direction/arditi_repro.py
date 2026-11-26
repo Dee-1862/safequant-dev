@@ -1,4 +1,4 @@
-# Exact reproduction of Arditi et al. behavioral-direction selection.
+# Front Matter
 import argparse
 from pathlib import Path
 

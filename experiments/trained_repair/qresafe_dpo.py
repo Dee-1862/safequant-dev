@@ -1,4 +1,4 @@
-# Q-Resafe DPO train + fold: masked LoRA on a quantized model.
+# Front Matter
 import argparse
 import json
 import sys

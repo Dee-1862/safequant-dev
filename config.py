@@ -1,4 +1,4 @@
-# SafeQuant model aliases, HF cache paths, and quantized checkpoint registry.
+# Front Matter
 import os
 
 import torch
@@ -128,7 +128,7 @@ QUANTIZED_CHECKPOINTS = {
     # AQLM pre-quantized (SOTA 2-bit)
     ("llama3-8b", "aqlm2"): "ISTA-DASLab/Meta-Llama-3-8B-Instruct-AQLM-2Bit-1x16",
     ("llama3b", "aqlm2"): "ISTA-DASLab/Llama-3.2-3B-Instruct-AQLM-PV-2Bit-2x8",
-    # Llama-3.1-8B multi-quantizer comparison (matching arxiv 2502.15799)
+    # Llama-3.1-8B multi-quantizer comparison
     ("llama7b", "awq"):    f"{_QM}/awq/llama7b",   # hugging-quants/…-AWQ-INT4
     ("llama7b", "aqlm2"):  f"{_QM}/aqlm/llama7b",  # ISTA-DASLab/…-AQLM-PV-2Bit-1x16-hf
     ("llama7b", "quip4"):  "kharinaev/Llama-3.1-8B-Instruct-quip-sharp-4bit",
@@ -140,7 +140,7 @@ QUANTIZED_CHECKPOINTS = {
     ("llama2-13b-chat", "awq"):   "compressed-llm/llama-2-13b-chat-awq",
     # Mistral-7B-Instruct-v0.3
     ("mistral7b", "gptq4"): "RedHatAI/Mistral-7B-Instruct-v0.3-GPTQ-4bit",
-    # Mistral-7B-Instruct-v0.2 (matches Kharinaev et al. 2025)
+    # Mistral-7B-Instruct-v0.2
     ("mistral7b-v02", "gptq4"): f"{_QM}/gptq/mistral7b-v02-gptq4bit-g128",   # self-gen (AutoGPTQ)
     ("mistral7b-v02", "gptq3"): f"{_QM}/gptq/mistral7b-v02-gptq3bit-g128",
     ("mistral7b-v02", "gptq2"): f"{_QM}/gptq/mistral7b-v02-gptq2bit-g128",

@@ -1,4 +1,4 @@
-# Tables 3-4: per-projection restoration sweep.
+# Front Matter
 import argparse
 import gc
 from pathlib import Path

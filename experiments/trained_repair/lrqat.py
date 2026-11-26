@@ -1,5 +1,3 @@
-# Reader-side (vs writer-side) low-bit REPAIR via quant-domain LR-QAT.
-
 # Front Matter
 import argparse
 import gc

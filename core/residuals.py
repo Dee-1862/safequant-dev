@@ -1,4 +1,4 @@
-# Residual-stream extraction and model unwrapping (single canonical impl).
+# Front Matter
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def default_token_pos(model_name):
     # Lowercase for substring checks
     name = model_name.lower()
 
-    # Llama / Phi use different post-instruction offsets; others use last token
+    # Llama / Phi use different post-instruction offsets and others use last token
     if "llama" in name:
         return -5
     if "phi" in name:
@@ -119,10 +119,13 @@ def extract_last_token_residuals(
             Outputs:
                 - None
             """
+            # If the output is a tuple or list then get the first element
             if isinstance(output, (tuple, list)):
                 r = output[0]
             else:
                 r = output
+
+            # If the residual has 3 dimensions then store the selected token residual
             if r.dim() == 3:
                 buf[layer_idx] = r[:, token_pos, :].detach().cpu().float().squeeze(0)
 
@@ -133,6 +136,8 @@ def extract_last_token_residuals(
     for l in layers:
         handles.append(inner.layers[l].register_forward_hook(make_hook(l)))
     out = {l: [] for l in layers}
+
+    # Try to collect the residuals
     try:
         for p in prompts:
             text = prompt_text(p, tokenizer)
@@ -144,6 +149,8 @@ def extract_last_token_residuals(
                 _ = model(**inputs)
             for l, r in buf.items():
                 out[l].append(r)
+
+    # Remove the hooks
     finally:
         for h in handles:
             h.remove()

@@ -1,4 +1,4 @@
-# FP32 weight extraction and projection restoration (read/write split).
+# Front Matter
 
 from __future__ import annotations
 
@@ -69,9 +69,11 @@ def _set_submodule(layer, proj_path, new_module):
     Outputs:
         - None
     """
-    # Walk to parent, then setattr the leaf
+
     parts = proj_path.split(".")
     parent = layer
+
+    # Loop through the parts except the last one
     for part in parts[:-1]:
         parent = getattr(parent, part)
     setattr(parent, parts[-1], new_module)
@@ -122,6 +124,8 @@ def extract_fp32_weights(fp32_model, proj_paths):
     # Iterate all hidden layers
     n_layers = fp32_model.config.num_hidden_layers
     weights = {}
+
+    # Iterate over the layers
     with torch.no_grad():
         for layer_idx in range(n_layers):
             layer = fp32_model.model.layers[layer_idx]
@@ -152,6 +156,8 @@ def restore_projections(model, fp32_weights, proj_paths, layer_range = None):
     act_dtype = inner.norm.weight.dtype
     device = next(model.parameters()).device
     n_layers = model.config.num_hidden_layers
+
+    # If layer range is not provided, use all layers
     if layer_range is None:
         lo = 0
         hi = n_layers
@@ -195,9 +201,10 @@ def measure_arc(model, tokenizer, arc_items):
     Outputs:
         - accur (float): Accuracy percentage in [0, 100]
     """
-    # Score each item by summed choice log-probs
     device = next(model.parameters()).device
     correct = 0
+
+    # Iterate over the items and score each item by summed choice log-probs
     for item in arc_items:
         prompt = f"Question: {item['question']}\nAnswer:"
         pred = _logprob_score(model, tokenizer, prompt, item["choices"], device)

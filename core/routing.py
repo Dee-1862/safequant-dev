@@ -1,4 +1,4 @@
-# Per-prompt operative-layer routing from residual projections onto r_hat.
+# Front Matter
 
 from __future__ import annotations
 

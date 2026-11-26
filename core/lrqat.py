@@ -1,4 +1,4 @@
-# Quant-domain low-rank repair (LR-QAT) for SafeQuant v2.
+# Front Matter
 
 import math
 
@@ -278,6 +278,8 @@ class LRQATLinear(nn.Module):
             - effective_bits (float): Mean bits per weight element
         """
         numel = self.W_int.numel()
+
+        # Calculate the number of bits for the scales
         scale_bits = 16 * self.scale.numel()
         return (self.n_bits * numel + scale_bits) / numel
 
@@ -343,6 +345,8 @@ def _set_submodule(layer, dotted, new_module):
     """
     parts = dotted.split(".")
     parent = layer
+
+    # Iterate over the parts except the last one
     for p in parts[:-1]:
         parent = getattr(parent, p)
     setattr(parent, parts[-1], new_module)
@@ -384,6 +388,8 @@ def inject_lrqat_adapters(
     inner = get_inner(model)
     device = next(model.parameters()).device
     n_layers = model.config.num_hidden_layers
+
+    # Freeze all parameters
     for p in model.parameters():
         p.requires_grad_(False)
 
@@ -393,10 +399,14 @@ def inject_lrqat_adapters(
     else:
         lo, hi = (0, n_layers)
     injected = []
+
+    # Iterate over the layers
     for l in range(n_layers):
         if not (lo <= l < hi):
             continue
         layer = inner.layers[l]
+
+        # Iterate over the project paths
         for proj in proj_paths:
             mod = _get_submodule(layer, proj)
             w = get_weight_fn(mod, as_dtype = torch.float32).to(device)
@@ -422,6 +432,8 @@ def inject_lrqat_adapters(
 
     # Collect trainable adapter params
     trainable = []
+
+    # Iterate over the injected modules and collect the trainable parameters
     for m in injected:
         for p in m.trainable_parameters():
             p.requires_grad_(True)
@@ -476,6 +488,7 @@ def closed_form_all(injected, get_teacher_weight, rank = None, verbose = True):
     Outputs:
         - None
     """
+    # Iterate over the injected modules and fill them with a closed-form low-rank residual correction
     for m in injected:
         m.closed_form_fill(get_teacher_weight(m), rank = rank)
     if verbose:
@@ -529,6 +542,8 @@ def activation_aware_fill(injected, student, teacher, calib_blocks, device,
             - sub (nn.Module): the teacher's projection module at the same layer and path
         """
         sub = t_inner.layers[m._lrqat_layer]
+
+        # Iterate over the parts and get the attribute
         for part in m._lrqat_proj.split("."):
             sub = getattr(sub, part)
         return sub
@@ -567,9 +582,13 @@ def activation_aware_fill(injected, student, teacher, calib_blocks, device,
             - None
         """
         inj = tmod_to_inj[mod]
+
+        # If the injection is not in the cache then return
         if id(inj) not in xcache:
             return
         y = out.detach().reshape(-1, out.shape[-1]).float()
+
+        # Get the input and accumulate the A / B moments
         x = xcache[id(inj)]
         aa, bb = x.transpose(0, 1) @ x, y.transpose(0, 1) @ x
         if A[id(inj)] is None:
@@ -587,6 +606,8 @@ def activation_aware_fill(injected, student, teacher, calib_blocks, device,
     student.eval()
     teacher.eval()
     nb = calib_blocks.size(0)
+
+    # Iterate over the calibration blocks
     for i in range(nb):
         xb = calib_blocks[i:i + 1].to(device)
         xcache.clear()
@@ -594,6 +615,8 @@ def activation_aware_fill(injected, student, teacher, calib_blocks, device,
         teacher(input_ids = xb)   # accumulates A / B via teacher output hooks
         if verbose and (i + 1) % 8 == 0:
             print(f"    calib block {i + 1}/{nb}")
+
+    # Remove the handles
     for h in s_handles + t_handles:
         h.remove()
 

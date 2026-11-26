@@ -1,4 +1,4 @@
-# Activation swap control: weight vs activation damage.
+# Front Matter
 import argparse
 import gc
 from pathlib import Path

@@ -1,4 +1,4 @@
-# Probe refit noise-floor control for probe-rotation screen.
+# Front Matter
 import argparse
 import gc
 import os

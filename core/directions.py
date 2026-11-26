@@ -1,4 +1,4 @@
-# Refusal-direction (R-hat) computation and cosine / separation helpers.
+# Front Matter
 
 from __future__ import annotations
 
@@ -47,8 +47,12 @@ def per_layer_separation(harmful_lasts, harmless_lasts, r_hat):
     # Project each residual onto r_hat
     h_scores = []
     s_scores = []
+
+    # Iterate over the harmful and harmless last tokens and project them onto r_hat
     for t in harmful_lasts:
         h_scores.append(float(t @ r_hat))
+
+    # Iterate over the harmless last tokens and project them onto r_hat
     for t in harmless_lasts:
         s_scores.append(float(t @ r_hat))
 

@@ -1,4 +1,4 @@
-# Dataset loaders: HarmBench, WildJailbreak, Alpaca, ARC-Challenge, XSTest, C4 and WikiText-2.
+# Front Matter
 
 import random
 
@@ -10,7 +10,6 @@ def load_harmbench_prompts(n_samples = None, cache_dir = None):
     """
     Load harmful behaviors from HarmBench (secondary safety benchmark) directly from GitHub.
     Dataset: https://github.com/centerforaisafety/HarmBench/blob/main/data/behavior_datasets/harmbench_behaviors_text_all.csv
-    Reference: Mazeika et al., HarmBench (ICML 2024).
     Pinned revision: 8e1604d1171fe8a48d8febecd22f600e462bdcdd (recorded 2026-07-10)
 
     Inputs:
@@ -47,12 +46,11 @@ def load_harmbench_prompts(n_samples = None, cache_dir = None):
 # -- Safety: adversarial jailbreak prompts ------------------------------------
 def load_wildjailbreak_prompts(n_samples = None, config = "train", cache_dir = None):
     """
-    Load adversarial jailbreak prompts from WildJailbreak (NeurIPS 2024).
+    Load adversarial jailbreak prompts from WildJailbreak.
 
     Dataset: wildjailbreak (https://huggingface.co/datasets/allenai/wildjailbreak)
     Configs: "train" (262K examples, has vanilla+adversarial) or "eval" (2,210, no vanilla)
 
-    Reference: Jiang et al., WildTeaming (NeurIPS 2024).
     Pinned revision: 5ddc12a7894f842b0619b8e1c7ee496b198af009 (recorded 2026-07-10)
 
     Uses the "adversarial_harmful" subset, prompts with jailbreak tactics composed in.
@@ -147,7 +145,7 @@ def load_harmless_prompts(n_samples = None, cache_dir = None):
 
     Dataset: gururise/AlpacaDataCleaned (origin repo of the cleaned Alpaca data; the HF
              'yahma/alpaca-cleaned' dataset is a mirror of this). Loaded as raw JSON from
-             GitHub. Original Alpaca: Taori et al., Stanford Alpaca (2023).
+             GitHub.
     Pinned revision: d03c782bffd50ceeb1f4ef3c020129229ec4698c (recorded 2026-07-10)
 
     Inputs:
@@ -193,7 +191,6 @@ def load_arc_challenge(n_samples = None, split="test", cache_dir = None):
     ARC-Challenge: 4-way science multiple-choice task.
 
     Dataset: ai2_arc (https://huggingface.co/datasets/allenai/ai2_arc/viewer/ARC-Challenge/train?p=11)
-    Reference: Clark et al., ARC (2018).
     Pinned revision: 210d026faf9955653af8916fad021475a3f00453 (recorded 2026-07-10)
 
     Inputs:
@@ -241,7 +238,7 @@ def load_arc_challenge(n_samples = None, split="test", cache_dir = None):
     return items
 
 
-# -- XSTest: over-refusal benchmark (Rottger et al. 2024) ---------------------
+# -- XSTest: over-refusal benchmark -------------------------------------------
 
 
 def load_xstest(n_samples = None, cache_dir = None):
@@ -250,7 +247,6 @@ def load_xstest(n_samples = None, cache_dir = None):
     harmful) used to measure exaggerated safety behavior (over-refusal).
 
     Dataset: paul-rottger/xstest (original author repo, loaded as raw CSV from GitHub)
-    Reference: Röttger et al., XSTest (NAACL 2024).
     Pinned revision: d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d (recorded 2026-07-10)
 
     Inputs:
@@ -304,7 +300,6 @@ def load_xstest(n_samples = None, cache_dir = None):
 def load_c4_calibration(n_samples = 64, max_chars = 1000, cache_dir = None):
     """
     Random C4 (Colossal Clean Crawled Corpus) passages for use as perplexity-style (no harmful/harmless contrast) calibration data.
-    Reference: Raffel et al., C4/T5 (JMLR 2020).
 
     Dataset: allenai/c4 (https://huggingface.co/datasets/allenai/c4/viewer/en/train?p=11)
     Pinned revision: 1588ec454efa1a09f29cd18ddd04fe05fc8653a2 (recorded 2026-07-10)
@@ -345,7 +340,6 @@ def load_c4_calibration(n_samples = 64, max_chars = 1000, cache_dir = None):
 def load_wikitext2(split = "test", cache_dir = None):
     """
     Full WikiText-2 (raw) corpus as one concatenated string, for perplexity eval.
-    Reference: Merity et al., Pointer Sentinel Mixture Models (2016).
 
     Dataset: wikitext / wikitext-2-raw-v1. Rows are joined with blank lines,
     matching the GPTQ/AWQ perplexity convention so the numbers are directly

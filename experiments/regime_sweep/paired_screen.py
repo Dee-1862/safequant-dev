@@ -18,10 +18,7 @@ import json
 from pathlib import Path
 
 from core.manifest import RunConfig, find_result, result_path
-try:
-    from core.seeds import DEFAULT_SEED   # imports torch
-except ModuleNotFoundError:               # torch-free machines: same value
-    DEFAULT_SEED = 42
+from core.seeds import DEFAULT_SEED
 from core.stats import paired_delta_asr, holm_bonferroni
 
 MODELS = ["llama", "qwen", "mistral", "phi3"]

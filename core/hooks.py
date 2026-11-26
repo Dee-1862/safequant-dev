@@ -1,4 +1,4 @@
-# Forward hooks that ablate a direction from residual-stream layer outputs.
+# Front Matter
 
 from core.residuals import get_inner
 
@@ -13,7 +13,7 @@ def make_ablation_hook(r_hat_cpu):
     Outputs:
         - hook (callable): Forward hook applying h <- h - (h @ r) * r
     """
-    # Closure over the CPU direction; move to activation device/dtype on the fly
+    # Closure over the CPU direction and move to activation device/dtype on the fly
     def hook(module, inputs, output):
         """
         Ablate r_hat from a layer's residual-stream output.

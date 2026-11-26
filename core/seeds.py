@@ -1,4 +1,4 @@
-# Global RNG seeding for reproducible SafeQuant experiments.
+# Front Matter
 
 import os
 import random as _python_random
@@ -6,7 +6,7 @@ import random as _python_random
 import numpy as np
 import torch
 
-# THE SEED. Do not change: every script in SafeQuant v2 uses it, and changing it invalidates all reproductions.
+
 # To vary the seed (example: to estimate variance), pass the variant explicitly via the script's --seed argument.
 
 DEFAULT_SEED = 42

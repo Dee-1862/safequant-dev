@@ -1,4 +1,4 @@
-# Table 5 / Figure 1: headline ASR+ARC+XSTest with McNemar and bootstrap CIs.
+# Front Matter
 import argparse
 import gc
 import json

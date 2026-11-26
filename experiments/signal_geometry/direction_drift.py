@@ -1,4 +1,4 @@
-# Table 1: direction drift (delta_med + cosmed).
+# Front Matter
 import argparse
 import gc
 from pathlib import Path

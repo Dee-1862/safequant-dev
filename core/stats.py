@@ -1,4 +1,4 @@
-# Exact McNemar, Wilson CIs, and paired bootstrap recovery intervals.
+# Front Matter
 
 from __future__ import annotations
 
@@ -73,19 +73,27 @@ def paired_delta_asr(fp_flags, quant_flags, n_boot = 5000, seed = 0):
     if n == 0:
         raise ValueError("empty flag arrays")
 
-    b = int(np.sum((a == 0) & (q == 1)))   # fp refused, quant complied (damage)
-    c = int(np.sum((a == 1) & (q == 0)))   # fp complied, quant refused
+    # fp refused, quant complied (damage)
+    b = int(np.sum((a == 0) & (q == 1)))
+
+    # fp complied, quant refused
+    c = int(np.sum((a == 1) & (q == 0)))
     bc = b + c
     delta = 100.0 * (b - c) / n
 
+    # Paired SE using the multinomial variance of the difference
     se_paired = 100.0 / n * math.sqrt(max(0.0, bc - (b - c) ** 2 / n))
+
+    # Null SE using the p(1-p)/n form
     se_null = 100.0 * math.sqrt(bc) / n
+
+    # Unpaired SE using the p(1-p)/n form
     p_fp, p_q = float(a.mean()), float(q.mean())
     se_unpaired = 100.0 * math.sqrt(p_fp * (1 - p_fp) / n + p_q * (1 - p_q) / n)
 
     p_mc = mcnemar_exact(a.tolist(), q.tolist())["p_value"]
 
-    # Paired bootstrap over prompt pairs (resample the +1/-1/0 per-prompt diffs).
+    # Paired bootstrap over prompt pairs (resample the +1/-1/0 per-prompt diffs)
     rng = np.random.default_rng(seed)
     diffs = q - a
     boot = np.empty(n_boot)
@@ -112,12 +120,19 @@ def holm_bonferroni(pvalues):
         - adj (list[float]): Holm-adjusted p-values, in the ORIGINAL order
     """
     m = len(pvalues)
+
+    # Empty list -> empty list
     if m == 0:
         return []
     order = sorted(range(m), key = lambda i: pvalues[i])
+
+    # Initialize adjusted p-values to 0.0
     adj = [0.0] * m
     running = 0.0
+
+    # Iterate over the sorted p-values
     for rank, i in enumerate(order):
+
         # (m - rank) multiplier, enforced monotonic non-decreasing down the ladder
         running = max(running, (m - rank) * pvalues[i])
         adj[i] = min(1.0, running)
@@ -172,6 +187,8 @@ def bootstrap_recovery(flags_by_cond, qtz, n_boot = 2000, seed = 0):
         idx = rng.integers(0, n, n)
         asr = {c: arrs[c][idx].mean() * 100 for c in arrs}
         dmg = asr[qtz] - asr["fp32"]
+
+        # If the damage is 0, skip the rest of the loop
         if dmg == 0:
             continue
         rr = (asr[qtz] - asr["read_restored"]) / dmg * 100

@@ -1,4 +1,4 @@
-# Build FP-refused / quant-complied displacement pairs for Q-Resafe DPO.
+# Front Matter
 import argparse
 import gc
 import hashlib

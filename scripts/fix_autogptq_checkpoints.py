@@ -1,4 +1,4 @@
-# Patch AutoGPTQ checkpoint dirs so transformers/gptqmodel can load them.
+# Front Matter
 import glob
 import json
 import os

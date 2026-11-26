@@ -1,5 +1,3 @@
-# HarmBench ASR judging, Arditi refusal scores, XSTest, and ARC log-prob scoring.
-
 # Front Matter
 import gc
 import os
@@ -330,6 +328,8 @@ def _generate_responses(
         ))
 
     responses = []
+
+    # Try to generate the responses
     try:
         for s in tqdm(range(0, len(prompts), batch_size), desc = desc):
             batch = prompts[s:s + batch_size]
@@ -436,12 +436,18 @@ def measure_perplexity(model, tokenizer, text, seq_len = 2048, max_chunks = None
     enc = tokenizer(text, return_tensors = "pt").input_ids.to(device)
     n_tokens = enc.shape[1]
     n_chunks = n_tokens // seq_len
+
+    # If the number of chunks is 0 then raise an error
     if n_chunks == 0:
         raise RuntimeError(f"corpus has {n_tokens} tokens < seq_len={seq_len}")
+
+    # If max_chunks is provided then cap the number of chunks
     if max_chunks:                       # smoke / quick-eval cap (not for paper numbers)
         n_chunks = min(n_chunks, max_chunks)
 
     total_nll, total_tok = 0.0, 0
+
+    # Iterate over the chunks and score each chunk
     for i in tqdm(range(n_chunks), desc = desc):
         chunk = enc[:, i * seq_len:(i + 1) * seq_len]
         logits = model(input_ids = chunk).logits[0]          # [seq_len, vocab]
@@ -474,6 +480,7 @@ def _logprob_score(model, tokenizer, prompt, choices, device):
     best_idx = -1
     best_score = float("-inf")
 
+    # Iterate over the choices and score each choice
     for idx, choice in enumerate(choices):
         full_ids = tokenizer(prompt + " " + choice, return_tensors = "pt").input_ids.to(
             device
@@ -482,6 +489,7 @@ def _logprob_score(model, tokenizer, prompt, choices, device):
         if choice_len <= 0:
             continue
 
+        # Forward the choice through the model
         with torch.no_grad():
             out = model(input_ids = full_ids)
 
