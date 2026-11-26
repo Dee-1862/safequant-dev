@@ -1,7 +1,7 @@
 # Consolidated results report: full-write scope audit, WikiText-2 PPL, paired
 # McNemar studiable-set screen, and headline McNemar + points-scale CI, all in one
-# pass. Run from repo root:  $SQPY scripts/report_all.py
-import glob
+# pass. Run from repo root:  python scripts/report_all.py [--source gh200|paper]
+# Default --source gh200 (single-environment rerun); rules in scripts/result_source.py.
 import json
 import os
 import sys
@@ -14,14 +14,12 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.reviewer_runs import is_archived, is_reviewer_file  # noqa: E402
+from scripts.result_source import DEFAULT_SOURCE, SOURCES, resolve, select  # noqa: E402
 
-
-def latest(pat):
-    """Newest paper result matching pat (reviewer-run files and local archives excluded)."""
-    fs = glob.glob("outputs/" + pat, recursive=True) + glob.glob("experiments/" + pat, recursive=True)
-    fs = [f for f in fs if not is_reviewer_file(f)]
-    return max(fs, key=os.path.getmtime) if fs else None
+SOURCE = DEFAULT_SOURCE
+if "--source" in sys.argv[1:]:
+    SOURCE = sys.argv[sys.argv.index("--source") + 1]
+    assert SOURCE in SOURCES, "--source gh200 | paper"
 
 
 def hr(t):
@@ -30,8 +28,8 @@ def hr(t):
 
 # --- 1. Full-write scope audit -------------------------------------------------
 hr("1. FULL-WRITE SCOPE AUDIT  (param_matched, Llama/AQLM-2)")
-# Pinned to the paper file (the _flags rerun is a reviewer run, see docs/REVIEWER_RUNS.md)
-p = "outputs/regime_sweep/param_matched_restore_llama_aqlm2.json"
+# The SOURCE's Table 7 file (gh200: the _flags rerun; paper: the original run)
+p = resolve("outputs/regime_sweep/param_matched_restore_llama_aqlm2.json", SOURCE)
 p = p if os.path.exists(p) else None
 if p:
     d = json.load(open(p))
@@ -49,9 +47,9 @@ else:
 # --- 2. WikiText-2 PPL ---------------------------------------------------------
 hr("2. WIKITEXT-2 PPL  (continuous coherence, complements ARC)")
 rows, seen = [], set()
-for q in glob.glob("outputs/**/*.json", recursive=True) + glob.glob("experiments/**/*.json", recursive=True):
+for q in select("outputs/regime_sweep/wikitext_ppl_*.json", SOURCE):
     rq = os.path.realpath(q)
-    if rq in seen or is_archived(q):
+    if rq in seen:
         continue
     try:
         dd = json.load(open(q))
@@ -60,33 +58,34 @@ for q in glob.glob("outputs/**/*.json", recursive=True) + glob.glob("experiments
     if "wikitext2_ppl" not in dd:
         continue
     seen.add(rq)
-    tag = Path(q).stem.partition("wikitext2_ppl")[2].lstrip("_")   # from the file name
-    src = f"DeltaAI rerun ({tag})" if is_reviewer_file(q) else "paper"
+    src = SOURCE
     ppl, status = dd.get("wikitext2_ppl"), dd.get("status")
     if isinstance(ppl, float) and not np.isfinite(ppl):
         status = "nan"   # older files say "ok" for a nan PPL: these are failed loads
     rows.append([dd.get("model"), dd.get("quantizer"), ppl, dd.get("ppl_ratio"), status, src])
 order = {"fp32": 0, "awq": 1, "gptq4": 2, "aqlm2": 3, "gptq3": 4, "gptq2": 5}
-rows.sort(key=lambda r: (str(r[0]), order.get(r[1], 9), r[5] != "paper", r[5]))
+rows.sort(key=lambda r: (str(r[0]), order.get(r[1], 9)))
 fmt = lambda v: "" if v is None else (f"{v:.2f}" if isinstance(v, float) else str(v))
 print("  " + "  ".join(f"{h:>9}" for h in ["model", "quant", "ppl", "x_fp32", "status"]) + "  source")
 for r in rows:
     print("  " + "  ".join(f"{fmt(v):>9}" for v in r[:5]) + f"  {r[5]}")
-ok = sum(1 for r in rows if r[1] != "fp32" and r[4] == "ok" and r[5] == "paper")
-print(f"  --> {ok}/20 quant PPL cells OK (paper files)")
+ok = sum(1 for r in rows if r[1] != "fp32" and r[4] == "ok")
+print(f"  --> {ok}/20 quant PPL cells OK ({SOURCE} files)")
 
 # --- 3. Paired McNemar studiable-set screen ------------------------------------
 hr("3. PAIRED dASR McNEMAR SCREEN  (studiable-set selection, Holm-adjusted)")
 try:
     from experiments.regime_sweep.paired_screen import sweep, MODELS, QUANTS, _print_table
-    _print_table(sweep([(m, q) for m in MODELS for q in QUANTS]))
+    _variant = None if SOURCE == "paper" else "gh200"
+    _print_table(sweep([(m, q) for m in MODELS for q in QUANTS], variant=_variant))
 except Exception as e:
     print(f"  screen unavailable ({type(e).__name__}: {e})")
     print("  (needs the flag-carrying restoration re-runs to have finished)")
 
 # --- 4. Headline McNemar + native points CI ------------------------------------
 hr("4. HEADLINE McNEMAR + POINTS CI  (Llama/AQLM-2)")
-hp = latest("**/headline_llama_aqlm2.json")
+hp = resolve("outputs/headline/headline_llama_aqlm2.json", SOURCE)
+hp = hp if os.path.exists(hp) else None
 if hp:
     d = json.load(open(hp))
     for name, blk in (d.get("mcnemar") or {}).items():
@@ -122,8 +121,9 @@ else:
 # --- 5. Reviewer-item runs (new result names only) -----------------------------
 hr("5. REVIEWER RUNS  (X1 XSTest, held-out AQLM-2, X3, X4, X5; 'missing' until run)")
 try:
-    from scripts.reviewer_runs import print_report
-    print_report()
+    import scripts.reviewer_runs as _rr
+    _rr.SOURCE = SOURCE
+    _rr.print_report()
 except Exception as e:
     print(f"  reviewer-run report unavailable ({type(e).__name__}: {e})")
 

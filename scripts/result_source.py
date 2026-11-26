@@ -9,6 +9,8 @@ gh200 (default): the single-environment rerun, <name>.json -> <name>_gh200.json,
 paper: the original runs. Originals that were replaced by a rerun live in a superseded/
   folder next to their rerun; they are looked up there when not found in place.
 """
+import glob
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,3 +127,57 @@ def resolve(p, source = DEFAULT_SOURCE):
         return p
     stem = Path(p).name[:-len(".json")]
     return _with_name(p, f"{stem}_{tag}.json")
+
+
+def _original_name(path):
+    """
+    Original result path behind a rerun or a moved original.
+
+    Inputs:
+        - path (Path): A result file (original, superseded/ copy, or _gh200 / _flags rerun)
+
+    Outputs:
+        - orig (Path): Where the original result was written by the experiment
+    """
+    if path.parent.name == "superseded":
+        path = path.parent.parent / path.name
+    stem = path.stem
+    for tag in (f"_{GH200_TAG}", "_flags"):
+        if stem.endswith(tag):
+            stem = stem[:-len(tag)]
+            break
+    return path.with_name(stem + path.suffix)
+
+
+def _name_key(f):
+    """
+    Sort key: file name first, then the full path.
+
+    Inputs:
+        - f (str): File path
+
+    Outputs:
+        - key (tuple): (name, path)
+    """
+    return (Path(f).name, f)
+
+
+def select(pattern, source = DEFAULT_SOURCE):
+    """
+    Result files matching a glob over original names, as read for a source.
+
+    Inputs:
+        - pattern (str): Glob in one folder, e.g. "outputs/headline/*.json"
+        - source (str): "gh200" or "paper"
+
+    Outputs:
+        - files (list[str]): Existing files to read (one per original name), sorted by name
+    """
+    folder, base = os.path.split(pattern)
+    found = glob.glob(pattern) + glob.glob(os.path.join(folder, "superseded", base))
+    out = set()
+    for f in found:
+        chosen = resolve(_original_name(Path(f)).as_posix(), source)
+        if Path(chosen).exists():
+            out.add(chosen)
+    return sorted(out, key = _name_key)

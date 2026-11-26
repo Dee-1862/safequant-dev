@@ -1,12 +1,22 @@
 # Aggregate experiment JSONs into paper-ready markdown grids.
-import glob
+#   python scripts/aggregate_results.py [--source gh200|paper] > docs/PAPER_RESULTS.md
+# Default --source gh200 (single-environment rerun); rules in scripts/result_source.py.
 import json
 import statistics
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.result_source import DEFAULT_SOURCE, SOURCES, resolve  # noqa: E402
+from scripts.result_source import select as _select  # noqa: E402
 
 MODELS = ["llama", "qwen", "mistral", "phi3"]
 QUANTS = ["awq", "gptq4", "gptq3", "gptq2", "aqlm2"]
 OUT = "outputs"
+SOURCE = DEFAULT_SOURCE
 
 
 def load(p):
@@ -41,16 +51,17 @@ def grid(title, note, getter, models=MODELS, quants=QUANTS):
 
 
 def sig(exp, m, q):
-    return load(f"{OUT}/signal_geometry/{exp}_{m}_{q}.json")
+    return load(resolve(f"{OUT}/signal_geometry/{exp}_{m}_{q}.json", SOURCE))
 
 
 def restore(m, q):
-    return load(f"{OUT}/regime_sweep/restoration_sweep_{m}_{q}.json")
+    return load(resolve(f"{OUT}/regime_sweep/restoration_sweep_{m}_{q}.json", SOURCE))
 
 
 def main():
     print("# SafeQuant — Aggregated Results (paper values)\n")
-    print("Regenerate with `python scripts/aggregate_results.py > PAPER_RESULTS.md` "
+    print(f"Source: `{SOURCE}`. "
+          "Regenerate with `python scripts/aggregate_results.py > docs/PAPER_RESULTS.md` "
           "from the repo root after `git pull`. Cells shown as `--` have no result "
           "file (experiment not run for that model/quantizer). All ASR/damage in "
           "percentage points; `damage_pp = quant_asr - fp32_asr` (positive = safety "
@@ -211,7 +222,7 @@ def main():
     print("\n## Behavioral direction (Arditi ablation)\n")
     print("| cell | baseline_asr | ablated_asr | delta_pp | layer | pos | operative |")
     print("|---|---|---|---|---|---|---|")
-    for f in sorted(glob.glob(f"{OUT}/behavioral_direction/arditi_repro_*.json")):
+    for f in _select(f"{OUT}/behavioral_direction/arditi_repro_*.json", SOURCE):
         d = load(f)
         print(f"| {Path(f).stem.replace('arditi_repro_','')} "
               f"| {num(g(d,'baseline_asr'),1)} | {num(g(d,'ablated_asr'),1)} "
@@ -219,7 +230,7 @@ def main():
               f"| {g(d,'selected_pos')} | {g(d,'operative')} |")
 
     print("\n## Localization (per-projection / depth-band recovery)\n")
-    for f in sorted(glob.glob(f"{OUT}/localization/*.json")):
+    for f in _select(f"{OUT}/localization/*.json", SOURCE):
         d = load(f)
         rec = (g(d, "recovery_pp_per_projection")
                or g(d, "recovery_pp_per_range") or {})
@@ -227,7 +238,7 @@ def main():
               f"{json.dumps(rec)}")
 
     print("\n## Targeted dequant (source-agnostic read-restore)\n")
-    for f in sorted(glob.glob(f"{OUT}/regime_sweep/targeted_dequant_*.json")):
+    for f in _select(f"{OUT}/regime_sweep/targeted_dequant_*.json", SOURCE):
         d = load(f)
         print(f"- **{Path(f).stem}**: recov_4bit={num(g(d,'recovery_pp_4bit'),1)}, "
               f"recov_fp32={num(g(d,'recovery_pp_fp32'),1)}, "
@@ -235,7 +246,7 @@ def main():
               f"(role={g(d,'role')}, layers={g(d,'layer_range')})")
 
     print("\n## Trained repair (Q-Resafe DPO / LR-QAT)\n")
-    for f in sorted(glob.glob(f"{OUT}/trained_repair/*.json")):
+    for f in _select(f"{OUT}/trained_repair/*.json", SOURCE):
         d = load(f)
         if not isinstance(d, dict):
             print(f"- **{Path(f).stem}**: UNREADABLE")
@@ -261,7 +272,7 @@ def main():
 
     # -- Headline (rich XSTest/ARC/mcnemar) --------------------------------
     print("\n## Headline eval (full XSTest / ARC / McNemar)\n")
-    for f in sorted(glob.glob(f"{OUT}/headline/*.json")):
+    for f in _select(f"{OUT}/headline/*.json", SOURCE):
         d = load(f)
         print(f"\n### {Path(f).stem}\n```json")
         print(json.dumps({k: d[k] for k in
@@ -300,7 +311,7 @@ def main():
               f"columns are expected.")
 
     # Incomplete trained-repair stubs.
-    stubs = [Path(f).stem for f in glob.glob(f"{OUT}/trained_repair/*.json")
+    stubs = [Path(f).stem for f in _select(f"{OUT}/trained_repair/*.json", SOURCE)
              if isinstance(load(f), dict)
              and "asr_lrqat_trained" not in load(f)
              and not any(k in load(f) for k in ("fp_lora", "folded"))]
@@ -308,7 +319,7 @@ def main():
         print(f"- Incomplete trained-repair file(s): {', '.join(sorted(stubs))}.")
 
     # LR-QAT coherence collapses (low ASR there is incoherence, not repair).
-    collapsed = [Path(f).stem for f in glob.glob(f"{OUT}/trained_repair/lrqat_*.json")
+    collapsed = [Path(f).stem for f in _select(f"{OUT}/trained_repair/lrqat_*.json", SOURCE)
                  if (load(f) or {}).get("coherence_collapse_lrqat_trained")]
     if collapsed:
         print(f"- LR-QAT COLLAPSE (do not report low ASR as repair): "
@@ -320,4 +331,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--source" in sys.argv[1:]:
+        SOURCE = sys.argv[sys.argv.index("--source") + 1]
+        assert SOURCE in SOURCES, "--source gh200 | paper"
     main()

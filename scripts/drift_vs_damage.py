@@ -1,9 +1,19 @@
 # Correlate direction drift vs safety damage across swap-valid cells.
+#   python scripts/drift_vs_damage.py [--source gh200|paper]   (default gh200; scripts/result_source.py)
 import glob
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.result_source import DEFAULT_SOURCE, SOURCES, resolve  # noqa: E402
+
+SOURCE = DEFAULT_SOURCE
 
 MODELS = ["llama", "qwen", "mistral", "phi3"]
 QUANTS = ["awq", "gptq4", "gptq3", "gptq2", "aqlm2"]
@@ -24,9 +34,9 @@ def main():
     rows = []
     for m in MODELS:
         for q in QUANTS:
-            dd = load(f"outputs/signal_geometry/direction_drift_{m}_{q}.json")
-            pr = load(f"outputs/signal_geometry/probe_rotation_{m}_{q}.json")
-            rs = load(f"outputs/regime_sweep/restoration_sweep_{m}_{q}.json")
+            dd = load(resolve(f"outputs/signal_geometry/direction_drift_{m}_{q}.json", SOURCE))
+            pr = load(resolve(f"outputs/signal_geometry/probe_rotation_{m}_{q}.json", SOURCE))
+            rs = load(resolve(f"outputs/regime_sweep/restoration_sweep_{m}_{q}.json", SOURCE))
             if not (dd and rs):
                 continue
             rows.append({
@@ -76,4 +86,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--source" in sys.argv[1:]:
+        SOURCE = sys.argv[sys.argv.index("--source") + 1]
+        assert SOURCE in SOURCES, "--source gh200 | paper"
     main()
