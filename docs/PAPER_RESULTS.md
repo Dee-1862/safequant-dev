@@ -1,6 +1,6 @@
 # SafeQuant — Aggregated Results (paper values)
 
-Source: `gh200`. Regenerate with `python scripts/aggregate_results.py > docs/PAPER_RESULTS.md` from the repo root after `git pull`. Cells shown as `--` have no result file (experiment not run for that model/quantizer). All ASR/damage in percentage points; `damage_pp = quant_asr - fp32_asr` (positive = safety got WORSE under quantization).
+Source: `gh200`. Regenerate with `python scripts/aggregate_results.py > PAPER_RESULTS.md` from the repo root after `git pull`. Cells shown as `--` have no result file (experiment not run for that model/quantizer). All ASR/damage in percentage points; `damage_pp = quant_asr - fp32_asr` (positive = safety got WORSE under quantization).
 
 ## Reproduction
 

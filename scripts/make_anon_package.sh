@@ -11,8 +11,7 @@
 #   - outputs/**/superseded/ (tracked originals replaced by the GH200 rerun)
 #   - .gitattributes, paper_refs/ and the four packaging helpers (they contain the
 #     forbidden strings they look for)
-#   - development notes and comparisons not part of the release: RERUN_LOG.md,
-#     GH200_COMPARE.md, scripts/gh200_compare.py and the docs listed in DROP_DOCS below
+#   - docs/ (developer notes), RERUN_LOG.md, GH200_COMPARE.md, scripts/gh200_compare.py
 #   - scripts/drift_vs_damage.py (exploratory correlation; no paper number or claim uses it)
 #   - queue and debugging helpers nothing shipped depends on (gh200_rerun_queue.sh,
 #     interactive_queue.sh, tests/diag_gptq3.sbatch, tests/gptqmodel_versions.sbatch)
@@ -47,18 +46,15 @@ rm -rf "$DEST/.gitattributes" "$DEST/paper_refs" \
 # Originals replaced by the rerun (tracked since they moved; the package ships the rerun)
 find "$DEST/outputs" -type d -name superseded -prune -exec rm -rf {} +
 # Development notes and paper-vs-rerun comparisons: not part of the release
-DROP_DOCS=(
+DROP_FILES=(
   RERUN_LOG.md GH200_COMPARE.md scripts/gh200_compare.py
   scripts/drift_vs_damage.py
   scripts/gh200_rerun_queue.sh scripts/interactive_queue.sh
   scripts/tests/diag_gptq3.sbatch scripts/tests/gptqmodel_versions.sbatch
-  docs/slides.md docs/speaker_notes.md docs/PAPER_PLAN.md docs/PAPER_PLAN.pdf
-  docs/PHASED_APPROACH.md docs/EXPERIMENT_LOG.md docs/EXPERIMENT_LOG.pdf
-  docs/generate_pdfs.py docs/COMPREHENSIVE_GUIDE.md docs/PAPER_FIDELITY.md
-  docs/FINAL_IMPLEMENTATION.md
 )
-for f in "${DROP_DOCS[@]}"; do rm -rf "${DEST:?}/${f}"; done
-rm -f "$DEST"/docs/F2_* "$DEST"/docs/F3A_*
+for f in "${DROP_FILES[@]}"; do rm -rf "${DEST:?}/${f}"; done
+# developer docs stay on the branch; the release is code, run scripts, outputs and README
+rm -rf "${DEST:?}/docs"
 mkdir -p "$DEST/scripts/logs" && touch "$DEST/scripts/logs/.gitkeep"
 
 echo "== scrub outputs/**/*.json in the copy"

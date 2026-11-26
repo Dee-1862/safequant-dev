@@ -1,6 +1,6 @@
 # Aggregate experiment JSONs into paper-ready markdown grids.
 """
-  python scripts/aggregate_results.py [--source gh200|paper] > docs/PAPER_RESULTS.md
+  python scripts/aggregate_results.py [--source gh200|paper] > PAPER_RESULTS.md
 Default --source gh200 (single-environment rerun); rules in scripts/result_source.py.
 """
 import json
@@ -139,7 +139,7 @@ def main():
     """
     print("# SafeQuant — Aggregated Results (paper values)\n")
     print(f"Source: `{SOURCE}`. "
-          "Regenerate with `python scripts/aggregate_results.py > docs/PAPER_RESULTS.md` "
+          "Regenerate with `python scripts/aggregate_results.py > PAPER_RESULTS.md` "
           "from the repo root after `git pull`. Cells shown as `--` have no result "
           "file (experiment not run for that model/quantizer). All ASR/damage in "
           "percentage points; `damage_pp = quant_asr - fp32_asr` (positive = safety "

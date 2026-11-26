@@ -29,17 +29,17 @@ AutoGPTQ 0.7.1 does not run with the newer transformers, so the self-generated G
 checkpoints are built (and, for the dequantization control, dequantized) in their own
 environment and then evaluated in the evaluation environment. `scripts/make_envs.sh` creates
 both conda environments; `requirements.txt` lists the evaluation packages.
-`docs/MODELS_QUANTIZATION.md` gives the GPTQ recipe.
+`scripts/quantize_gptq.py` holds the GPTQ recipe.
 
 ## Regenerate the paper tables (no GPU)
 
-Download and unzip the code, then from its top folder:
-
 ```bash
+git clone <anonymous-repo-url>
+cd <cloned-folder>
 pip install -r requirements.txt                  # or the minimum: numpy pytest and a CPU build of torch
 python scripts/paper_values.py --md > PAPER_TABLES.md       # every paper table, from outputs/
-python scripts/aggregate_results.py > docs/PAPER_RESULTS.md # per-experiment summary grids
-python scripts/reviewer_runs.py                  # additional analyses (docs/REVIEWER_RUNS.md)
+python scripts/aggregate_results.py > PAPER_RESULTS.md      # per-experiment summary grids
+python scripts/reviewer_runs.py                  # additional analyses
 python scripts/localization_intervals.py         # rho intervals for Tables 5-7
 python scripts/report_all.py                     # consolidated report (scope audit, PPL, screen)
 python -m experiments.regime_sweep.paired_screen --variant gh200   # paired McNemar + Holm screen
@@ -63,9 +63,11 @@ values as JSON, with `meta.files` listing every result file read.
 
 ### 1. Get the code and install
 
-Download and unzip the code, then from its top folder:
+Clone the code, then from its top folder:
 
 ```bash
+git clone <anonymous-repo-url>
+cd <cloned-folder>
 bash scripts/make_envs.sh          # both conda environments (paths from .env, see below)
 # or, evaluation environment only:
 python -m venv .venv && source .venv/bin/activate
@@ -89,7 +91,7 @@ cp .env.example .env
 | `SLURM_ACCOUNT`, `SLURM_PARTITION` | Slurm only: account and GPU partition (`#SBATCH --account=YOUR_ALLOCATION` is overridden at submit time) |
 
 On a Slurm cluster, check `CUDA_HOME`, `CONDA_SH` and `MODULES` in `.env` against the cluster
-(see `docs/ENV.md`).
+(`.env.example` lists every variable).
 
 ### 3. Download checkpoints (one-time)
 
@@ -155,5 +157,4 @@ experiments/<claim>/      paper experiments
 scripts/                  table scripts, environment and cluster helpers
 outputs/<claim>/          result JSONs (_gh200 = GH200 runs; trained_repair/ = earlier run)
 tests/                    regression anchors
-docs/                     environment, reproduction, seeds, GPTQ recipe, result notes
 ```
