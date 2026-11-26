@@ -10,7 +10,7 @@
 #SBATCH --error=scripts/logs/smoke_env_%j.err
 source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 
-# Fast plumbing check: env + CUDA + pytest + seed. No full model experiments.
+# Fast plumbing check: env + CUDA + seed + imports. No full model experiments.
 
 set -euo pipefail
 
@@ -44,6 +44,4 @@ print("core imports ok")
 print(f"HF_HOME writable check -> {Path('.').resolve()}")
 PY
 
-echo "--- pytest ---"
-python -m pytest tests/ -v
 echo "=== smoke env OK | $(date) ==="

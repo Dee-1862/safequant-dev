@@ -1,10 +1,10 @@
 # Q-SafeDiag: Auditing Representation, Behavior, and Weight Restoration in Quantized LLMs
 
-Code and result files for a study of how weight-only quantization changes the safety behavior
+Code for a study of how weight-only quantization changes the safety behavior
 of instruction-tuned LLMs: what happens to the refusal representation, to behavior on
 jailbreak prompts, and how much restoring full-precision weights repairs. Paper-facing code
-lives in `core/` and `experiments/`; every result the paper reports is a JSON file under
-`outputs/`.
+lives in `core/` and `experiments/`. Experiments write their results as JSON files under
+`outputs/`; no result files are included here.
 
 Randomness is pinned to seed **42**.
 
@@ -31,24 +31,23 @@ environment and then evaluated in the evaluation environment. `scripts/make_envs
 both conda environments; `requirements.txt` lists the evaluation packages.
 `scripts/quantize_gptq.py` holds the GPTQ recipe.
 
-## Regenerate the paper tables (no GPU)
+## Build the paper tables (no GPU)
+
+The table scripts load no model. They only read the result files under `outputs/`, so run the
+experiments first (see below). Pass `--tag gh200` to an experiment (`--tag flags` for the
+localization reruns, no tag for LR-QAT) so that the scripts find its file.
 
 ```bash
-git clone <anonymous-repo-url>
-cd <cloned-folder>
-pip install -r requirements.txt                  # or the minimum: numpy pytest and a CPU build of torch
-python scripts/paper_values.py --md > PAPER_TABLES.md       # every paper table, from outputs/
+python scripts/paper_values.py --md > PAPER_TABLES.md       # every paper table
 python scripts/aggregate_results.py > PAPER_RESULTS.md      # per-experiment summary grids
 python scripts/reviewer_runs.py                  # additional analyses
 python scripts/localization_intervals.py         # rho intervals for Tables 5-7
 python scripts/report_all.py                     # consolidated report (scope audit, PPL, screen)
 python -m experiments.regime_sweep.paired_screen --variant gh200   # paired McNemar + Holm screen
-pytest tests/ -q                                 # regression anchors
 ```
 
-None of these load a model; they only read `outputs/`. `PAPER_TABLES.md` in the package was
-produced by the first command. `python scripts/paper_values.py` without `--md` prints the same
-values as JSON, with `meta.files` listing every result file read.
+`python scripts/paper_values.py` without `--md` prints the same values as JSON, with
+`meta.files` listing every result file read.
 
 ## Prerequisites (to rerun experiments)
 
@@ -155,6 +154,4 @@ config.py                 model aliases, HF_HOME, QM_ROOT
 core/                     shared library (loading, evaluation, restoration, statistics)
 experiments/<claim>/      paper experiments
 scripts/                  table scripts, environment and cluster helpers
-outputs/<claim>/          result JSONs (_gh200 = GH200 runs; trained_repair/ = earlier run)
-tests/                    regression anchors
 ```

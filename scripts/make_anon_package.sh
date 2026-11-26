@@ -12,6 +12,7 @@
 #   - .gitattributes, paper_refs/ and the four packaging helpers (they contain the
 #     forbidden strings they look for)
 #   - docs/ (developer notes), RERUN_LOG.md, GH200_COMPARE.md, scripts/gh200_compare.py
+#   - results: outputs/ and PAPER_TABLES.md; and tests/, which checks files in outputs/
 #   - scripts/drift_vs_damage.py (exploratory correlation; no paper number or claim uses it)
 #   - queue and debugging helpers nothing shipped depends on (gh200_rerun_queue.sh,
 #     interactive_queue.sh, tests/diag_gptq3.sbatch, tests/gptqmodel_versions.sbatch)
@@ -53,8 +54,9 @@ DROP_FILES=(
   scripts/tests/diag_gptq3.sbatch scripts/tests/gptqmodel_versions.sbatch
 )
 for f in "${DROP_FILES[@]}"; do rm -rf "${DEST:?}/${f}"; done
-# developer docs stay on the branch; the release is code, run scripts, outputs and README
-rm -rf "${DEST:?}/docs"
+# developer docs, results and their tests stay on the branch; the release is code, run
+# scripts and READMEs
+rm -rf "${DEST:?}/docs" "${DEST:?}/outputs" "${DEST:?}/tests" "${DEST:?}/PAPER_TABLES.md"
 mkdir -p "$DEST/scripts/logs" && touch "$DEST/scripts/logs/.gitkeep"
 
 echo "== scrub outputs/**/*.json in the copy"

@@ -7,7 +7,7 @@ Use these only for plumbing. Numbers from smoke runs are **not** paper results.
 ## Order of operations
 
 ```text
-1. Login node   →  git pull + pytest (CPU)
+1. Login node   →  git pull + seed fingerprint (CPU)
 2. Env check    →  sbatch scripts/tests/00_env_check.sbatch
 3. GPU smoke    →  llama/aqlm2 + phi3/aqlm2 (can run in parallel)
 4. Full grid    →  only after 1–3 look clean
@@ -27,10 +27,6 @@ SKIP_PHI=1 bash scripts/tests/submit_smoke.sh     # llama only
 cd "${REPO_ROOT:-$PWD}"
 source scripts/_env.sh
 
-# Anchor tests (tests/test_anchors.py). All 4 should pass.
-# If pytest is missing:  pip install pytest
-python -m pytest tests/ -v
-
 # Seed fingerprint
 python -c "
 from core.seeds import set_global_seed
@@ -48,7 +44,7 @@ sbatch scripts/tests/00_env_check.sbatch
 tail -f scripts/logs/smoke_env_*.out
 ```
 
-Checks: conda, CUDA visible, HF cache writable, `pytest`, seed fingerprint, core imports.
+Checks: conda, CUDA visible, HF cache writable, seed fingerprint, core imports.
 
 ## 3. GPU cell smokes (tiny `n_*`)
 

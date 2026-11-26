@@ -32,8 +32,6 @@ torchao==0.15.*              # gptqmodel 5.7 dependency (>=0.14.1). 0.15 is the 
                              # for torch 2.9; 0.16+ targets torch 2.10+ and fails to import
                              # here (torch.nn.functional.ScalingType)
 
-# --- tests -----------------------------------------------------------------------------
-pytest==8.*                  # [guess] tests/test_anchors.py
 
 # --- installed separately by scripts/make_envs.sh (not via -r) -----------------------
 # gptqmodel==5.7.0           GPTQ backend behind optimum (the H100 environment recorded 7.1.0, but 6.0+
