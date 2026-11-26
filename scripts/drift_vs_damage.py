@@ -1,6 +1,5 @@
 # Correlate direction drift vs safety damage across swap-valid cells.
 #   python scripts/drift_vs_damage.py [--source gh200|paper]   (default gh200; scripts/result_source.py)
-import glob
 import json
 import sys
 from pathlib import Path

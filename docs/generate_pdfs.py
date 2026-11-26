@@ -1,7 +1,6 @@
 # Render the experiment-log and paper-plan markdown files to PDF.
 """Generate PDFs from markdown files using reportlab."""
 import re
-import sys
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
