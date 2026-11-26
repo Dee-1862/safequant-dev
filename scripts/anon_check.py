@@ -17,6 +17,15 @@ PATTERNS = [
     "/work/", "ghx4", "bjwh", "bjwg", "dtai-gh", "ncsa.edu", "hsn.cm",
     # the package describes one cluster (H100 and GH200 nodes); never name or count clusters
     "GH200 cluster", "H100 cluster", "DeltaAI", "Bridges",
+    # account / author names
+    "Bhoomireddy", "dbhoomireddy",
+]
+# Regexes (case-insensitive) checked in file names and contents
+REGEX_PATTERNS = [
+    # node names like gh123; "gh200" itself is the GPU model and the result tag, not a node
+    ("node name", re.compile(r"\bgh(?!200\b)[0-9]{3}\b", re.I)),
+    # Slurm job ids
+    ("job id", re.compile(r"job [0-9]{6,}", re.I)),
 ]
 CLUSTER_RE = re.compile(
     r"/ocean/projects/[A-Za-z0-9_]+/[A-Za-z0-9_]+|/jet/home/[A-Za-z0-9_]+"
@@ -33,6 +42,10 @@ def main(dest):
             for p, l in zip(PATTERNS, low):
                 if l in name.lower():
                     print(f"  !! name matches '{p}': {os.path.join(dp, name)}")
+                    hits += 1
+            for label, rx in REGEX_PATTERNS:
+                if rx.search(name):
+                    print(f"  !! name matches {label} /{rx.pattern}/: {os.path.join(dp, name)}")
                     hits += 1
         for fn in fns:
             f = os.path.join(dp, fn)
@@ -51,6 +64,14 @@ def main(dest):
                     if i >= 0:
                         line = t.count("\n", 0, i) + 1
                         print(f"  !! '{p}' in {os.path.relpath(f, dest)} (line ~{line})")
+                        hits += 1
+                        break
+            for label, rx in REGEX_PATTERNS:
+                for t in texts:
+                    m = rx.search(t)
+                    if m:
+                        line = t.count("\n", 0, m.start()) + 1
+                        print(f"  !! {label} '{m.group(0)}' in {os.path.relpath(f, dest)} (line ~{line})")
                         hits += 1
                         break
             # advisory only

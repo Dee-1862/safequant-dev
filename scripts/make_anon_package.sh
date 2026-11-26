@@ -5,10 +5,14 @@
 #   bash scripts/make_anon_package.sh            # PYTHON=... to choose the interpreter
 #
 # The copy is `git archive HEAD`, so only tracked files go in: never .env, scripts/logs/,
-# local archives (outputs/**/pieces/, outputs/**/superseded/), caches or uncommitted edits.
+# untracked local archives (outputs/**/pieces/), caches or uncommitted edits.
 # Commit first; the script refuses a tree with uncommitted changes to tracked files.
-# Also removed from the copy: .gitattributes, paper_refs/ and the four packaging helpers
-# (they contain the forbidden strings they look for).
+# Also removed from the copy:
+#   - outputs/**/superseded/ (tracked originals replaced by the GH200 rerun)
+#   - .gitattributes, paper_refs/ and the four packaging helpers (they contain the
+#     forbidden strings they look for)
+#   - development notes and comparisons not part of the release: RERUN_LOG.md,
+#     GH200_COMPARE.md, scripts/gh200_compare.py and the docs listed in DROP_DOCS below
 # In the copy only (originals are never modified):
 #   - outputs/**/*.json scrubbed value by value (paths, host names, job / node / user /
 #     commit fields): scripts/anon_scrub_json.py
@@ -37,6 +41,18 @@ git -C "$ROOT" archive --format=tar HEAD | ( cd "$DEST" && tar xf - )
 rm -rf "$DEST/.gitattributes" "$DEST/paper_refs" \
        "$DEST/scripts/make_anon_package.sh" "$DEST/scripts/anon_check.py" \
        "$DEST/scripts/anon_scrub_json.py" "$DEST/scripts/anon_scrub_text.py"
+# Originals replaced by the rerun (tracked since they moved; the package ships the rerun)
+find "$DEST/outputs" -type d -name superseded -prune -exec rm -rf {} +
+# Development notes and paper-vs-rerun comparisons: not part of the release
+DROP_DOCS=(
+  RERUN_LOG.md GH200_COMPARE.md scripts/gh200_compare.py
+  docs/slides.md docs/speaker_notes.md docs/PAPER_PLAN.md docs/PAPER_PLAN.pdf
+  docs/PHASED_APPROACH.md docs/EXPERIMENT_LOG.md docs/EXPERIMENT_LOG.pdf
+  docs/generate_pdfs.py docs/COMPREHENSIVE_GUIDE.md docs/PAPER_FIDELITY.md
+  docs/FINAL_IMPLEMENTATION.md
+)
+for f in "${DROP_DOCS[@]}"; do rm -rf "${DEST:?}/${f}"; done
+rm -f "$DEST"/docs/F2_* "$DEST"/docs/F3A_*
 mkdir -p "$DEST/scripts/logs" && touch "$DEST/scripts/logs/.gitkeep"
 
 echo "== scrub outputs/**/*.json in the copy"
