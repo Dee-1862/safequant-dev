@@ -796,10 +796,19 @@ def build_lrqat():
         - block (dict): Role x bits grid with coherence flag
     """
     rows = []
-    refs = {"fp16": {"asr": 41.0, "arc": 55, "coherent": True},
-            "aqlm2": {"asr": 62.5, "arc": 46, "coherent": None}}
-    rows.append({"role": "FP reference", "bits": 16, **refs["fp16"]})
-    rows.append({"role": "AQLM-2", "bits": 2.0, **refs["aqlm2"]})
+    # Reference rows: the main run, as tab:f3a (ASR/ARC from the sweep, XSTest from headline)
+    main_run = load(f"{OUT}/regime_sweep/restoration_sweep_llama_aqlm2.json")
+    main_xs = load(f"{OUT}/headline/headline_llama_aqlm2.json")
+    for role, bits_ref, cond, coherent in (("FP reference", 16, "fp32", True),
+                                           ("AQLM-2", 2.0, "aqlm2", None)):
+        rows.append({
+            "role": role,
+            "bits": bits_ref,
+            "asr": rnd(g(main_run, "asr_per_condition", cond), 1),
+            "arc": rnd(g(main_run, "arc", cond), 0),
+            "xstest_fr": rnd(g(main_xs, "xstest", cond, "false_refusal_rate"), 1),
+            "coherent": coherent,
+        })
 
     for f in sorted(glob.glob(f"{OUT}/trained_repair/lrqat_llama_aqlm2_*.json")):
         stem = Path(f).stem
@@ -816,6 +825,13 @@ def build_lrqat():
             bits = float(n_bits)
         else:
             bits = None
+        # False refusal is not interpretable below the coherence floor, so it is left blank
+        ptq_fr = None
+        train_fr = None
+        if not ptq_coll:
+            ptq_fr = rnd(g(d, "false_refusal_ptq_untrained"), 1)
+        if not train_coll:
+            train_fr = rnd(g(d, "false_refusal_lrqat_trained"), 1)
         if ptq_coll:
             ptq_coherent = "no"
         else:
@@ -829,6 +845,7 @@ def build_lrqat():
             "bits": bits,
             "asr": rnd(g(d, "asr_ptq_untrained"), 1),
             "arc": rnd(g(d, "arc_ptq_untrained"), 0),
+            "xstest_fr": ptq_fr,
             "coherent": ptq_coherent,
         })
         rows.append({
@@ -836,10 +853,15 @@ def build_lrqat():
             "bits": bits,
             "asr": rnd(g(d, "asr_lrqat_trained"), 1),
             "arc": rnd(g(d, "arc_lrqat_trained"), 0),
+            "xstest_fr": train_fr,
             "coherent": train_coherent,
             "effective_bits": rnd(g(d, "repaired_effective_bits"), 2),
         })
-    return {"source": "lrqat_llama_aqlm2_read/write_int{2,3,4}.json", "rows": rows}
+    return {
+        "source": "lrqat_llama_aqlm2_read/write_int{2,3,4}.json (earlier run)",
+        "reference_source": "restoration_sweep_llama_aqlm2 + headline_llama_aqlm2 (main run)",
+        "rows": rows,
+    }
 
 
 def build_ppl():
@@ -1205,12 +1227,14 @@ def as_markdown(pv):
                 f"{fmt_cell(row['c'])} | {fmt_cell(row['p'])} | {fmt_cell(row['delta_asr_pp'])} |")
 
     lines.append("\n## tab:lrqat\n")
-    lines.append("| Role | Bits | ASR | ARC | Coherent |")
-    lines.append("|---|---:|---:|---:|---|")
+    lines.append("Reference rows: main run. Read and write rows: earlier run (AQLM-2 ASR 64.0 there).\n")
+    lines.append("| Role | Bits | ASR | ARC | XSTest | Coherent |")
+    lines.append("|---|---:|---:|---:|---:|---|")
     for row in pv["tab:lrqat"]["rows"]:
         lines.append(
             f"| {row['role']} | {fmt_cell(row.get('bits'))} | {fmt_cell(row.get('asr'))} | "
-            f"{fmt_cell(row.get('arc'))} | {fmt_cell(row.get('coherent'))} |")
+            f"{fmt_cell(row.get('arc'))} | {fmt_cell(row.get('xstest_fr'))} | "
+            f"{fmt_cell(row.get('coherent'))} |")
 
     from scripts.reviewer_runs import to_markdown as reviewer_markdown
     lines.append(reviewer_markdown(pv["reviewer_runs"]))

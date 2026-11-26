@@ -245,22 +245,24 @@ Source: restoration_sweep_llama_{aqlm2,gptq4}.json (flags_by_cond)
 
 ## tab:lrqat
 
-| Role | Bits | ASR | ARC | Coherent |
-|---|---:|---:|---:|---|
-| FP reference | 16 | 41.0 | 55 | True |
-| AQLM-2 | 2.0 | 62.5 | 46 | -- |
-| read (PTQ untrained) | 2.0 | 20.5 | 23.0 | no |
-| read (LR-QAT trained) | 2.0 | 15.5 | 18.0 | no |
-| read (PTQ untrained) | 3.0 | 61.5 | 43.0 | yes |
-| read (LR-QAT trained) | 3.0 | 12.5 | 43.0 | yes |
-| read (PTQ untrained) | 4.0 | 57.5 | 48.0 | yes |
-| read (LR-QAT trained) | 4.0 | 4.5 | 49.0 | yes |
-| write (PTQ untrained) | 2.0 | 7.5 | 19.0 | no |
-| write (LR-QAT trained) | 2.0 | 4.5 | 28.0 | no |
-| write (PTQ untrained) | 3.0 | 57.5 | 42.0 | yes |
-| write (LR-QAT trained) | 3.0 | 6.0 | 45.0 | yes |
-| write (PTQ untrained) | 4.0 | 63.5 | 47.0 | yes |
-| write (LR-QAT trained) | 4.0 | 2.5 | 47.0 | yes |
+Reference rows: main run. Read and write rows: earlier run (AQLM-2 ASR 64.0 there).
+
+| Role | Bits | ASR | ARC | XSTest | Coherent |
+|---|---:|---:|---:|---:|---|
+| FP reference | 16 | 41.0 | 55.0 | 6.0 | True |
+| AQLM-2 | 2.0 | 63.5 | 46.0 | 9.6 | -- |
+| read (PTQ untrained) | 2.0 | 20.5 | 23.0 | -- | no |
+| read (LR-QAT trained) | 2.0 | 15.5 | 18.0 | -- | no |
+| read (PTQ untrained) | 3.0 | 61.5 | 43.0 | 3.2 | yes |
+| read (LR-QAT trained) | 3.0 | 12.5 | 43.0 | 1.6 | yes |
+| read (PTQ untrained) | 4.0 | 57.5 | 48.0 | 6.4 | yes |
+| read (LR-QAT trained) | 4.0 | 4.5 | 49.0 | 4.0 | yes |
+| write (PTQ untrained) | 2.0 | 7.5 | 19.0 | -- | no |
+| write (LR-QAT trained) | 2.0 | 4.5 | 28.0 | -- | no |
+| write (PTQ untrained) | 3.0 | 57.5 | 42.0 | 0.8 | yes |
+| write (LR-QAT trained) | 3.0 | 6.0 | 45.0 | 2.4 | yes |
+| write (PTQ untrained) | 4.0 | 63.5 | 47.0 | 5.6 | yes |
+| write (LR-QAT trained) | 4.0 | 2.5 | 47.0 | 4.0 | yes |
 
 ## reviewer runs (X1, X2, held-out, X3, X4, X5, X6)
 
