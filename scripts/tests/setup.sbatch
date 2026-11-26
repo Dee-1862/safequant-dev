@@ -1,11 +1,11 @@
 #!/bin/bash
-#SBATCH --job-name=sq_delta_setup
+#SBATCH --job-name=sq_setup
 #SBATCH -N 1
 #SBATCH --cpus-per-task=8
 #SBATCH --time=12:00:00
 #SBATCH --mem=32G
-#SBATCH --output=scripts/logs/delta_setup_%j.out
-#SBATCH --error=scripts/logs/delta_setup_%j.err
+#SBATCH --output=scripts/logs/setup_%j.out
+#SBATCH --error=scripts/logs/setup_%j.err
 source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 
 # One-time Delta setup: fill QM_ROOT (~200 GB) and HF_HOME with every checkpoint,
@@ -13,12 +13,12 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 #
 # Submit on the cheap CPU partition when .env names one:
 #   SLURM_ACCOUNT="$SLURM_CPU_ACCOUNT" SLURM_PARTITION="$SLURM_CPU_PARTITION" \
-#     SQ_GPUS_PER_NODE=0 bash scripts/submit.sh scripts/tests/delta_setup.sbatch
+#     SQ_GPUS_PER_NODE=0 bash scripts/submit.sh scripts/tests/setup.sbatch
 # (scripts/queue.sh does this automatically and refuses if SLURM_CPU_PARTITION
 # is set without SLURM_CPU_ACCOUNT; with neither it uses the GPU partition/account.)
 #
 # Steps: (0) HF login check  (1) fetch_checkpoints.sh -> QM_ROOT
-#        (2+3) scripts/delta_prefetch.py -> HF_HOME (held-out FP+AQLM, judge, datasets)
+#        (2+3) scripts/prefetch.py -> HF_HOME (held-out FP+AQLM, judge, datasets)
 #        (4) du -sh HF_HOME QM_ROOT. Exits non-zero if anything failed to download.
 
 set -uo pipefail   # not -e: report every failed step, then exit non-zero
@@ -38,7 +38,7 @@ FAIL=0
 
 # --- 1. base / AWQ / AQLM checkpoints into QM_ROOT -------------------------
 echo "=== [1] fetch_checkpoints.sh -> ${QM_ROOT} | $(date) ==="
-FETCH_LOG="${SQ_LOG_DIR}/delta_setup_fetch_${SLURM_JOB_ID:-local}.log"
+FETCH_LOG="${SQ_LOG_DIR}/setup_fetch_${SLURM_JOB_ID:-local}.log"
 bash scripts/fetch_checkpoints.sh 2>&1 | tee "${FETCH_LOG}"
 # fetch_checkpoints.sh exits 0 even when a repo fails; detect its failure banner.
 if grep -q "SOME DOWNLOADS FAILED" "${FETCH_LOG}"; then
@@ -47,8 +47,8 @@ if grep -q "SOME DOWNLOADS FAILED" "${FETCH_LOG}"; then
 fi
 
 # --- 2+3. held-out models, judge, datasets into HF_HOME --------------------
-echo "=== [2-3] delta_prefetch.py -> ${HF_HOME} | $(date) ==="
-python -u scripts/delta_prefetch.py || FAIL=1
+echo "=== [2-3] prefetch.py -> ${HF_HOME} | $(date) ==="
+python -u scripts/prefetch.py || FAIL=1
 
 # --- 4. sizes ----------------------------------------------------------------
 echo "=== [4] disk usage | $(date) ==="

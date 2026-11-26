@@ -23,7 +23,7 @@ for: readers re-quantized to INT-2 but *not trained*. Because the adapter is
 zero-initialised (`lora_A = 0` ⇒ delta `= 0`), this control is just the
 pre-training state of the same module — it falls out of every run for free.
 
-## v1 run (job 41237145) — what we learned
+## v1 run — what we learned
 
 First run used **per-output-channel** INT PTQ. Result at strict INT-2:
 **coherence collapse** — ARC fell to 24% (≈ 4-way chance) and distillation KL

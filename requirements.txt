@@ -16,7 +16,7 @@ accelerate==1.10.*           # [guess] device_map loading
 safetensors==0.6.*           # [guess]
 sentencepiece==0.2.*         # [guess] slow tokenizers (judge loads use_fast=False)
 protobuf==6.*                # [guess] sentencepiece tokenizer conversion; gptqmodel 5.7 needs >=6.32
-huggingface_hub==0.35.*      # [guess] transformers 4.57 needs <1.0; delta_prefetch.py
+huggingface_hub==0.35.*      # [guess] transformers 4.57 needs <1.0; prefetch.py
 
 # --- data / stats ----------------------------------------------------------------
 datasets==4.2.*              # [guess] WildJailbreak, Alpaca, ARC, WikiText, C4

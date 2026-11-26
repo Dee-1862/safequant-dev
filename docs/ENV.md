@@ -1,17 +1,15 @@
 # Environment variables
 
-SafeQuant reads `HF_HOME` and `QM_ROOT` from the environment. There is no auto-detection: you set paths once in `scripts/env.local.sh` and source it before any run.
-
-## Quick start
+SafeQuant reads its paths from `.env` in the top folder (Python and shell scripts load it
+automatically; values already set in the shell win). Start from the template:
 
 ```bash
-cp scripts/env.example.sh scripts/env.local.sh
-# edit scripts/env.local.sh (see below)
-source scripts/env.local.sh
+cp .env.example .env
+# edit .env (see below)
 python -c "import config; print(config.HF_HOME, config.QM_ROOT)"
 ```
 
-`env.local.sh` is gitignored. Never commit allocation ids or personal paths.
+Never share your `.env`: it holds allocation names and personal paths.
 
 ## Variables
 
@@ -20,8 +18,9 @@ python -c "import config; print(config.HF_HOME, config.QM_ROOT)"
 | `HF_HOME` | yes (cluster) | HuggingFace hub cache |
 | `QM_ROOT` | yes (cluster) | Checkpoints: `base/`, `awq/`, `aqlm/`, `gptq/` |
 | `REPO_ROOT` | optional | Git checkout (sbatch sets this automatically) |
-| `SLURM_ACCOUNT` | Bridges only | Slurm account for `sbatch --account=` |
-| `CONDA_ENV` | Bridges only | Path to your conda env |
+| `SLURM_ACCOUNT` | Slurm only | Slurm account for `sbatch --account=` |
+| `SLURM_PARTITION` | Slurm only | GPU partition (`scripts/submit.sh`) |
+| `CONDA_ENV` / `AGENV` | Slurm only | Evaluation / GPTQ build conda environments (`scripts/make_envs.sh`) |
 | `AQLM_REPO` | Q-Resafe fold only | Clone of [ISTA-DASLab/AQLM](https://github.com/ISTA-DASLab/AQLM) |
 
 Laptop defaults if unset: `~/.cache/huggingface` and `~/quantized_models`.
@@ -41,10 +40,10 @@ Reviewer-run variables (GH200 nodes; all optional):
 
 ## Software versions
 
-Original analyses: H100 nodes (loader versions noted in docs/MODELS_QUANTIZATION.md,
-e.g. gptqmodel 7.1.0 for GPTQ).
+Earlier run (the two trained-repair tables, LR-QAT and Q-resafe): H100 nodes (loader versions
+noted in docs/MODELS_QUANTIZATION.md, e.g. gptqmodel 7.1.0 for GPTQ).
 
-Reviewer analyses (GH200 120GB, aarch64), recorded in every merged result's `piece_env`:
+All other reported results (GH200 120GB, aarch64), recorded in every merged result's `piece_env`:
 
 | Package | Version |
 |---|---|
@@ -65,92 +64,42 @@ GPTQ dense copies were written in a separate env with auto-gptq 0.7.1
 
 ## Local workstation
 
-Edit `scripts/env.local.sh`:
-
 ```bash
-export REPO_ROOT=/path/to/safequant
-export HF_HOME=/data/huggingface
-export QM_ROOT=/data/quantized_models
+# .env
+REPO_ROOT=/path/to/safequant
+HF_HOME=/data/huggingface
+QM_ROOT=/data/quantized_models
 ```
 
-## Bridges-2: how to find your values
+## Slurm cluster
 
-SSH to a **login node**, then:
-
-```bash
-accounts          # Slurm account + allocation info
-echo $USER        # your username (used in Ocean paths)
-ls /ocean/projects/$USER   # often shows your Ocean directory name
-```
-
-From `accounts`, note:
-
-- **SLURM account** (first column) → `SLURM_ACCOUNT`
-- **Ocean allocation** (project id in `/ocean/projects/<id>/$USER`) → replace `YOUR_OCEAN_ALLOCATION` below
-
-Edit `scripts/env.local.sh`:
-
-```bash
-export SLURM_ACCOUNT=YOUR_SLURM_ACCOUNT
-export REPO_ROOT=/path/to/projects/safequant
-export HF_HOME=/ocean/projects/YOUR_OCEAN_ALLOCATION/$USER/.cache/huggingface
-export QM_ROOT=/ocean/projects/YOUR_OCEAN_ALLOCATION/$USER/quantized_models
-export CONDA_ENV=/ocean/projects/YOUR_OCEAN_ALLOCATION/$USER/conda_envs/sq_clean
-```
-
-Then every session:
-
-```bash
-cd "$REPO_ROOT"
-source scripts/env.local.sh
-bash scripts/setup_env.sh
-bash scripts/fetch_checkpoints.sh
-```
-
-Submit jobs:
-
-```bash
-sbatch --account="$SLURM_ACCOUNT" scripts/headline/headline_eval_llama.sbatch
-```
-
-## NCSA Delta (Slurm)
-
-The `.sbatch` files carry Bridges-2 headers (`--partition=GPU-shared`, `--gpus=h100-80:1`).
-On Delta, submit through `scripts/submit.sh`, which supplies account, partition and GPU
-request from `.env` (command-line flags override the `#SBATCH` lines; the Bridges-only
-`--gpus=h100-80:1` line is stripped from the stream, files on disk are untouched).
-
-All values below are **placeholders** - confirm on Delta with `accounts`, `module avail`
-and the Delta user guide:
+On a login node, find your Slurm account(s) with the cluster's account tool (often
+`accounts`) and the module names with `module avail`, then fill in `.env`:
 
 ```bash
 # .env
-SLURM_ACCOUNT=<from `accounts`; GPU accounts usually end in -delta-gpu>
-SLURM_PARTITION=gpuA100x4        # gpuA40x4: cheaper, fine for 8B fp16. Max time 48 h
+SLURM_ACCOUNT=<your GPU allocation account>
+SLURM_PARTITION=<GPU partition>
 SLURM_INTERACTIVE_PARTITION=<interactive GPU partition>   # optional: scripts/interactive_queue.sh, probe_interactive_chain.sh
-SLURM_CPU_PARTITION=cpu          # optional: setup job (downloads) runs here
-SLURM_CPU_ACCOUNT=<from `accounts`; CPU accounts usually end in -delta-cpu>  # required with SLURM_CPU_PARTITION
+SLURM_CPU_PARTITION=<CPU partition>                       # optional: setup job (downloads) runs here
+SLURM_CPU_ACCOUNT=<your CPU allocation account>           # required with SLURM_CPU_PARTITION
 HF_HOME=/path/on/project/fs/hf_cache      # large filesystem, not $HOME
 QM_ROOT=/path/on/project/fs/quantized_models
 CONDA_ENV=/path/to/conda_envs/sq_clean           # created by scripts/make_envs.sh
-AGENV=/path/to/conda_envs/sq_autogptq            # GPTQ generation env (same script)
+AGENV=/path/to/conda_envs/sq_autogptq            # GPTQ build env (same script)
 CONDA_SH=                        # empty: conda comes from `module load`
-MODULES=                         # space-separated, e.g. an anaconda module
+MODULES=                         # space-separated modules to load
 CUDA_HOME=                       # only exported if set
 ```
 
-`scripts/_env.sh` reads `CONDA_SH`, `MODULES` and `CUDA_HOME` from `.env`. When they are
-empty and the Bridges-2 install is present, the old Bridges defaults are used.
-
-First jobs:
+`scripts/_env.sh` (sourced by every job) reads `CONDA_SH`, `MODULES` and `CUDA_HOME` from `.env`.
+Submit through `scripts/submit.sh`, which adds the account, partition and GPU request from
+`.env` (command-line flags override the `#SBATCH` lines in the job files):
 
 ```bash
 bash scripts/submit.sh scripts/tests/00_env_check.sbatch
 bash scripts/submit.sh scripts/tests/01_smoke_llama_aqlm2.sbatch
 ```
-
-If Delta rejects the job for GPU type even with the stripping, delete the `--gpus=` lines
-from the sbatch files and let `submit.sh` supply `--gpus-per-node`.
 
 ## Checkpoint layout under `QM_ROOT`
 

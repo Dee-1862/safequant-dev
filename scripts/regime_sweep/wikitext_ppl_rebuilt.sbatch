@@ -33,7 +33,7 @@ TAG="${PPL_TAG:-$DEFTAG}"
 FP32="${WTPPL_FP32:-0}"
 case "$QUANT" in
   gptq*) CKPT="${QM_ROOT}/gptq/${MODEL}-gptq${QUANT#gptq}bit-g128" ;;
-  awq)   CKPT="${QM_ROOT}/awq/${MODEL}" ;;   # public checkpoint (delta_setup); config.py path
+  awq)   CKPT="${QM_ROOT}/awq/${MODEL}" ;;   # public checkpoint (setup); config.py path
   *) echo "ERROR: EXP_QUANT must be gptq4, gptq3 or awq (got ${QUANT})" >&2; exit 2 ;;
 esac
 

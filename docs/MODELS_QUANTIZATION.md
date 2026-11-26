@@ -141,7 +141,7 @@ points back to them. Verification job: `scripts/tests/dense_gptq.sbatch` (`DENSE
 `DENSE_MODELS`); for 4- and 2-bit it compares the dense PPL with the paper and with
 `rebuilt_gptqmodel` (the same checkpoint loaded by gptqmodel).
 
-GPTQ-3 verification (job 3622151; 4 inputs x 512 tokens; full test set vs paper):
+GPTQ-3 verification (4 inputs x 512 tokens; full test set vs paper):
 
 | model | per-layer max diff | logits max diff | PPL20 auto-gptq / dense | full PPL dense / paper |
 |---|---|---|---|---|
@@ -153,7 +153,7 @@ qwen7b is the only one of the three with linear biases; auto-gptq adds the bias 
 matmul, `nn.Linear` fuses it, so outputs differ by fp16 rounding (likely cause, not yet
 isolated). The three GPTQ-3 dense results record `load_info.gptq3_weights`; later results
 use `load_info.gptq_weights` and `gptq_bits`. 
-GPTQ-4 / GPTQ-2 verification (job 3622567; full PPL dense vs gptqmodel `rebuilt_gptqmodel`
+GPTQ-4 / GPTQ-2 verification (full PPL dense vs gptqmodel `rebuilt_gptqmodel`
 on the same checkpoint vs paper):
 
 | cell | per-layer max diff | logits max diff | PPL20 auto-gptq / dense | full PPL dense / gptqmodel / paper |

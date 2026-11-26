@@ -1,8 +1,8 @@
 # Pre-download the HF models and datasets the reviewer runs need (no GPU).
 """Pre-download the HF models and datasets the reviewer runs need (no GPU).
 
-    python scripts/delta_prefetch.py           # download everything, exit 1 on any failure
-    python scripts/delta_prefetch.py --list    # print what would be fetched, download nothing
+    python scripts/prefetch.py           # download everything, exit 1 on any failure
+    python scripts/prefetch.py --list    # print what would be fetched, download nothing
 
 Models go to HF_HOME with the same cache layout `from_pretrained(cache_dir=HF_HOME)`
 uses (core/model_loader.py, core/evaluation.py), with config.MODEL_REVISIONS pins:

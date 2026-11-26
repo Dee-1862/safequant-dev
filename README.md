@@ -136,7 +136,7 @@ bash scripts/submit.sh scripts/headline/headline_eval_llama.sbatch
 `scripts/queue.sh` submits the additional analyses with Slurm dependencies, in this order:
 
 1. `bash scripts/make_envs.sh` (once): both environments; `pip freeze` is saved to `scripts/logs/`.
-2. Download job (once, about 200 GB): `bash scripts/submit.sh scripts/tests/delta_setup.sbatch`
+2. Download job (once, about 200 GB): `bash scripts/submit.sh scripts/tests/setup.sbatch`
    (`bash scripts/queue.sh --dry-run` prints the whole plan without submitting).
 3. `bash scripts/queue.sh --gptq-only`: the GPTQ-4 build the GPTQ jobs need.
 4. `bash scripts/queue.sh --smoke`: every job at `--n_eval 8 --n_reasoning 8`, outputs suffixed

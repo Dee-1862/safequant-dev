@@ -17,7 +17,7 @@
 # Run order on Delta (README): envs -> setup -> --gptq-only -> --smoke ->
 #   bash scripts/queue.sh --skip-setup --skip-gptq
 #
-# Graph (full):   delta_setup ──┬─> X3, X4, X2, held-out, Task 3 (x3 jobs), Task 4, X5
+# Graph (full):   setup ──┬─> X3, X4, X2, held-out, Task 3 (x3 jobs), Task 4, X5
 #                               └─> GPTQ-4 build ──> X1
 # Submission order (the queue may not drain before Nov 20, so priority = order):
 #   X3, X4, X2, held-out, [GPTQ-4 build], X1, Task 3, Task 4, X5
@@ -147,7 +147,7 @@ declare -A EST=(
   [x6]=450          [x5]=450
 )
 declare -A EST_NOTE=(
-  [setup]="measured 28m44s (job 3619188)"
+  [setup]="measured 28m44s"
   [gptq_phi3]="measured ~12 min quantize (3619267) + pack/save with thread fix"
   [gptq_7b]="estimate: ~2x phi3 weights"
   [ppl]="estimate: fp32 + one quant cell, WikiText-2 test, 2048-token windows"
@@ -278,9 +278,9 @@ SETUP=""
 if [[ $SKIP_SETUP -eq 0 ]]; then
   if [[ -n "${SLURM_CPU_PARTITION:-}" ]]; then
     SUB_ENV="SLURM_ACCOUNT=${SLURM_CPU_ACCOUNT} SLURM_PARTITION=${SLURM_CPU_PARTITION} SQ_GPUS_PER_NODE=0 " \
-      sub "delta_setup (cpu)" scripts/tests/delta_setup.sbatch "$(tl "${EST[setup]}")"
+      sub "setup (cpu)" scripts/tests/setup.sbatch "$(tl "${EST[setup]}")"
   else
-    sub "delta_setup (gpu partition)" scripts/tests/delta_setup.sbatch "$(tl "${EST[setup]}")"
+    sub "setup (gpu partition)" scripts/tests/setup.sbatch "$(tl "${EST[setup]}")"
   fi
   SETUP="$SUB_ID"
 fi
