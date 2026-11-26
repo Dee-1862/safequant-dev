@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+# Compare paper values with their single-environment gh200 rerun and write GH200_COMPARE.md.
 """
 Compare every paper value with its single-environment rerun (tag gh200) and write
 GH200_COMPARE.md: old value, new value and difference for every number that
@@ -69,20 +69,45 @@ def leaves(d, path = ()):
                 key = next((v[k] for k in ROW_KEYS if v.get(k)), None)
                 if key is None and v.get("role"):
                     key = f"{v['role']} int{v.get('bits')}"
-            out.update(leaves(v, path + (str(key) if key else f"[{i}]",)))
+            if key:
+                seg_name = str(key)
+            else:
+                seg_name = f"[{i}]"
+            out.update(leaves(v, path + (seg_name,)))
     else:
         out[path] = d
     return out
 
 
 def _num(x):
+    """
+    True for an int or float that is not a bool.
+
+    Inputs:
+        - x: Any value
+
+    Outputs:
+        - is_num (bool): Whether x is a plain number
+    """
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
 def _zero_side(ci):
-    """-1 / +1 when a [lo, hi] interval excludes zero below / above, 0 when it covers it."""
+    """
+    -1 / +1 when a [lo, hi] interval excludes zero below / above, 0 when it covers it.
+
+    Inputs:
+        - ci (list): [lo, hi] interval
+
+    Outputs:
+        - side (int): -1, 0 or +1
+    """
     lo, hi = ci
-    return 1 if lo > 0 else -1 if hi < 0 else 0
+    if lo > 0:
+        return 1
+    if hi < 0:
+        return -1
+    return 0
 
 
 def flag(path, old, new):
@@ -91,7 +116,8 @@ def flag(path, old, new):
 
     Inputs:
         - path (tuple): Key path
-        - old, new: Paper and rerun values
+        - old: Paper value
+        - new: Rerun value
 
     Outputs:
         - flag (str): "" or a short label
@@ -106,13 +132,24 @@ def flag(path, old, new):
         return ""
     if _num(old) and _num(new) and (key.startswith("p_") or key in ("p", "p_value", "mcnemar_p")
                                     or "mcnemar_p" in path):
-        return "p<.05" if (old < ALPHA) != (new < ALPHA) else ""
+        if (old < ALPHA) != (new < ALPHA):
+            return "p<.05"
+        return ""
     if key in SCREEN_KEYS and old != new:
         return "screen"
     return ""
 
 
 def fmt(x):
+    """
+    Format one value for the comparison table.
+
+    Inputs:
+        - x: Value (None, float, list or other)
+
+    Outputs:
+        - s (str): Display string
+    """
     if x is None:
         return "missing"
     if isinstance(x, float):
@@ -123,6 +160,16 @@ def fmt(x):
 
 
 def diff(old, new):
+    """
+    Difference column for one value pair.
+
+    Inputs:
+        - old: Paper value
+        - new: Rerun value
+
+    Outputs:
+        - d (str): Signed difference, "changed", or ""
+    """
     if _num(old) and _num(new):
         return f"{new - old:+.4g}"
     if isinstance(old, list) and isinstance(new, list) and len(old) == len(new) == 2 \
@@ -130,7 +177,9 @@ def diff(old, new):
         return f"[{new[0] - old[0]:+.3g}, {new[1] - old[1]:+.3g}]"
     if old is None or new is None:
         return ""
-    return "" if old == new else "changed"
+    if old == new:
+        return ""
+    return "changed"
 
 
 def build(paper, gh):
@@ -169,8 +218,12 @@ def build(paper, gh):
             f = flag(path, old, new)
             if f:
                 flagged.append((table, path, old, new, f))
+            if f:
+                flag_cell = '**' + f + '**'
+            else:
+                flag_cell = ''
             rows.append(f"| {'/'.join(path)} | {fmt(old)} | {fmt(new)} | {diff(old, new)} | "
-                        f"{'**' + f + '**' if f else ''} |")
+                        f"{flag_cell} |")
         L.append(f"## {table}\n")
         if not n_new:
             not_rerun_tables.append(table)
@@ -201,6 +254,9 @@ def arditi_section():
     Direction-intervention cells (not in paper_values.py): selected direction, ASR before and
     after ablation, and the three lowest-bypass candidates with their KL.
 
+    Inputs:
+        - None
+
     Outputs:
         - lines (list[str]): Markdown lines
     """
@@ -222,7 +278,20 @@ def arditi_section():
 
 
 def main():
-    out = ROOT / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "GH200_COMPARE.md")
+    """
+    Build the comparison and write it to --out (default GH200_COMPARE.md).
+
+    Inputs:
+        - None
+
+    Outputs:
+        - code (int): Exit code 0
+    """
+    if "--out" in sys.argv:
+        out_name = sys.argv[sys.argv.index("--out") + 1]
+    else:
+        out_name = "GH200_COMPARE.md"
+    out = ROOT / out_name
     md = build(paper_values("paper"), paper_values("gh200"))
     out.write_text(md, encoding = "utf-8")
     print(f"wrote {out.relative_to(ROOT)}")

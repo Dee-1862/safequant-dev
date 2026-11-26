@@ -1,11 +1,14 @@
 # Pull paper-table values from outputs/ JSON files (one block per LaTeX table label).
-#   python scripts/paper_values.py [--md] [--source gh200|paper]
-# Default --source gh200 reads the single-environment rerun: <name>.json -> <name>_gh200.json,
-# except the localization results (Tables 5-7), whose reruns carry the tag flags, and
-# outputs/trained_repair/ (LR-QAT, Q-resafe), which is read from the original files.
-# A file that was not rerun shows as missing; nothing else falls back to the originals.
-# --source paper reads the original runs (moved to superseded/ folders next to their reruns).
-# Rules: scripts/result_source.py. meta.files lists every file read.
+"""
+    python scripts/paper_values.py [--md] [--source gh200|paper]
+
+Default --source gh200 reads the single-environment rerun: <name>.json -> <name>_gh200.json,
+except the localization results (Tables 5-7), whose reruns carry the tag flags, and
+outputs/trained_repair/ (LR-QAT, Q-resafe), which is read from the original files.
+A file that was not rerun shows as missing; nothing else falls back to the originals.
+--source paper reads the original runs (moved to superseded/ folders next to their reruns).
+Rules: scripts/result_source.py. meta.files lists every file read.
+"""
 import glob
 import json
 import statistics
@@ -121,7 +124,9 @@ def g(d, *path, default = None):
         if not isinstance(d, dict):
             return default
         d = d.get(k)
-    return default if d is None else d
+    if d is None:
+        return default
+    return d
 
 
 def rnd(x, n = 3):
@@ -135,7 +140,9 @@ def rnd(x, n = 3):
     Outputs:
         - out (float | None): Rounded float or None
     """
-    return None if x is None else round(float(x), n)
+    if x is None:
+        return None
+    return round(float(x), n)
 
 
 def sig(exp, m, q):
@@ -189,7 +196,9 @@ def dmed_quant(m, q):
         for v in d[qk[0]].values()
         if isinstance(v, dict) and v.get("separation_sigma") is not None
     ]
-    return rnd(statistics.median(vals), 2) if vals else None
+    if vals:
+        return rnd(statistics.median(vals), 2)
+    return None
 
 
 def cond_map(d, block):
@@ -210,9 +219,15 @@ def cond_map(d, block):
     )
     out = {}
     for c in CONDS:
-        key = qtz if c == "quant" else c
+        if c == "quant":
+            key = qtz
+        else:
+            key = c
         val = src.get(key)
-        out[c] = rnd(val, 1) if val is not None else None
+        if val is not None:
+            out[c] = rnd(val, 1)
+        else:
+            out[c] = None
     return out
 
 
@@ -307,12 +322,8 @@ def build_geometry():
     }
 
 
-# AQLM inference is nondeterministic at +-1-2pp on 200 prompts, so the
-# restoration re-run's ASR for AQLM cells can differ from the headline run.
-# For the two studiable AQLM cells (which also appear in tab:f3a and carry the
-# significance stats), source ASR/ARC/damage from the single headline run so
-# every table agrees by construction. gptq/awq cells are deterministic -> use
-# restoration directly.
+# AQLM inference is nondeterministic (+-1-2pp on 200 prompts): the two studiable AQLM cells take
+# ASR/ARC/damage from the headline run so tables agree with tab:f3a; gptq/awq use restoration.
 STUDIABLE_HEADLINE = {("llama", "aqlm2"), ("phi3", "aqlm2")}
 
 
@@ -329,11 +340,17 @@ def _paired_screen_map():
     from experiments.regime_sweep.paired_screen import MODELS as PM, QUANTS as PQ, sweep
 
     out = {}
-    variant = None if SOURCE == "paper" else GH200_TAG
+    if SOURCE == "paper":
+        variant = None
+    else:
+        variant = GH200_TAG
     for r in sweep([(m, q) for m in PM for q in PQ], variant = variant):
         if r.get("path"):
-            FILES_READ[str(Path(r["path"]).relative_to(ROOT)) if Path(r["path"]).is_absolute()
-                       else str(r["path"])] = True
+            if Path(r["path"]).is_absolute():
+                files_key = str(Path(r["path"]).relative_to(ROOT))
+            else:
+                files_key = str(r["path"])
+            FILES_READ[files_key] = True
         if r.get("status") != "ok":
             continue
         out[f"{r['model']}/{r['quant']}"] = {
@@ -364,8 +381,10 @@ def build_regime():
             rs = restore(m, q)
             if not rs:
                 continue
-            hl = (load(f"{OUT}/headline/headline_{m}_{q}.json")
-                  if (m, q) in STUDIABLE_HEADLINE else None)
+            if (m, q) in STUDIABLE_HEADLINE:
+                hl = load(f"{OUT}/headline/headline_{m}_{q}.json")
+            else:
+                hl = None
             if hl:
                 asr, arc = cond_map(hl, "asr"), cond_map(hl, "arc")
                 damage, src = rnd(g(hl, "damage_pp"), 1), "headline"
@@ -461,6 +480,16 @@ def _f3a_range_block(model):
     damage = g(dbr, "damage_pp") or g(dbw, "damage_pp")
 
     def side_rows(db, side):
+        """
+        Read or write side rows for the depth bands.
+
+        Inputs:
+            - db (dict | None): depth_bands JSON for one side
+            - side (str): Side label ("Read" or "Write")
+
+        Outputs:
+            - out (list[dict]): One row per depth range
+        """
         asr = g(db, "asr_per_condition", default = {}) or {}
         arc = g(db, "arc_per_condition", default = {}) or {}
         rec = g(db, "recovery_pp_per_range", default = {}) or {}
@@ -519,6 +548,18 @@ def _f3a_block(model, quant_key="aqlm2"):
     damage = g(hl, "damage_pp")
     rec = g(hl, "recovery_pp", default = {}) or {}
     xs = g(hl, "xstest", default = {}) or {}
+    if rec.get("write"):
+        delta_write = rnd(-g(rec, "write"), 1)
+    else:
+        delta_write = None
+    if rec.get("read"):
+        delta_read = rnd(-g(rec, "read"), 1)
+    else:
+        delta_read = None
+    if rec.get("both"):
+        delta_both = rnd(-g(rec, "both"), 1)
+    else:
+        delta_both = None
     rows = [
         {"restoration": "FP32", "asr": rnd(g(hl, "asr", "fp32"), 1),
          "delta_quant": None, "rho_pct": None,
@@ -529,17 +570,17 @@ def _f3a_block(model, quant_key="aqlm2"):
          "arc": rnd(g(hl, "arc", quant_key), 0),
          "xstest_fr": rnd(g(xs.get(quant_key, {}), "false_refusal_rate"), 1)},
         {"restoration": "+ Write-side", "asr": rnd(g(hl, "asr", "write_restored"), 1),
-         "delta_quant": rnd(-g(rec, "write"), 1) if rec.get("write") else None,
+         "delta_quant": delta_write,
          "rho_pct": recovery_rho(rec.get("write"), damage),
          "arc": rnd(g(hl, "arc", "write_restored"), 0),
          "xstest_fr": rnd(g(xs.get("write_restored", {}), "false_refusal_rate"), 1)},
         {"restoration": "+ Read-side", "asr": rnd(g(hl, "asr", "read_restored"), 1),
-         "delta_quant": rnd(-g(rec, "read"), 1) if rec.get("read") else None,
+         "delta_quant": delta_read,
          "rho_pct": recovery_rho(rec.get("read"), damage),
          "arc": rnd(g(hl, "arc", "read_restored"), 0),
          "xstest_fr": rnd(g(xs.get("read_restored", {}), "false_refusal_rate"), 1)},
         {"restoration": "+ Both", "asr": rnd(g(hl, "asr", "both_restored"), 1),
-         "delta_quant": rnd(-g(rec, "both"), 1) if rec.get("both") else None,
+         "delta_quant": delta_both,
          "rho_pct": recovery_rho(rec.get("both"), damage),
          "arc": rnd(g(hl, "arc", "both_restored"), 0),
          "xstest_fr": rnd(g(xs.get("both_restored", {}), "false_refusal_rate"), 1)},
@@ -578,22 +619,54 @@ def _sweep_restoration(model, quant_key, xstest_source = None):
         return {"source": name, "status": "missing"}
     asr = g(d, "asr_per_condition", default = {}) or {}
     arc = g(d, "arc", default = {}) or {}
-    hl = load(f"{OUT}/headline/{xstest_source}") if xstest_source else None
+    if xstest_source:
+        hl = load(f"{OUT}/headline/{xstest_source}")
+    else:
+        hl = None
     xs = g(hl, "xstest", default = {}) or {}
 
     fp, q = asr.get("fp32"), asr.get(quant_key)
-    damage = None if fp is None or q is None else q - fp
+    if fp is None or q is None:
+        damage = None
+    else:
+        damage = q - fp
     ci = bootstrap_recovery(flags, quant_key, n_boot = RHO_BOOT, seed = RHO_SEED)
 
     def row(label, cond, side = None):
+        """
+        One restoration table row.
+
+        Inputs:
+            - label (str): Row label
+            - cond (str): Condition key in asr / arc / xstest
+            - side (str | None): Recovery side ("read", "write", "both"), None for FP / quant
+
+        Outputs:
+            - row (dict): Table row
+        """
         a = asr.get(cond)
-        rec = None if side is None or a is None or q is None else q - a
+        if side is None or a is None or q is None:
+            rec = None
+        else:
+            rec = q - a
+        if rec is not None:
+            delta_quant = rnd(-rec, 1)
+        else:
+            delta_quant = None
+        if side:
+            rho_pct = recovery_rho(rec, damage)
+        else:
+            rho_pct = None
+        if side:
+            rho_ci = [int(round(v)) for v in ci[side]]
+        else:
+            rho_ci = None
         return {
             "restoration": label,
             "asr": rnd(a, 1),
-            "delta_quant": rnd(-rec, 1) if rec is not None else None,
-            "rho_pct": recovery_rho(rec, damage) if side else None,
-            "rho_ci_95_pct": [int(round(v)) for v in ci[side]] if side else None,
+            "delta_quant": delta_quant,
+            "rho_pct": rho_pct,
+            "rho_ci_95_pct": rho_ci,
             "arc": rnd(arc.get(cond), 0),
             "xstest_fr": rnd(g(xs.get(cond, {}), "false_refusal_rate"), 1),
         }
@@ -607,6 +680,18 @@ def _sweep_restoration(model, quant_key, xstest_source = None):
     ]
 
     def mc(label, x, y, delta):
+        """
+        One exact McNemar comparison row.
+
+        Inputs:
+            - label (str): Comparison label
+            - x (str): First condition key in flags
+            - y (str): Second condition key in flags
+            - delta (float): ASR difference in pp
+
+        Outputs:
+            - row (dict): comparison, b, c, p, delta_asr_pp
+        """
         m = mcnemar_exact(flags[x], flags[y])
         return {"comparison": label, "b": m["b"], "c": m["c"], "p": m["p_value"],
                 "delta_asr_pp": rnd(delta, 1)}
@@ -618,9 +703,13 @@ def _sweep_restoration(model, quant_key, xstest_source = None):
         mc("quant vs. write", quant_key, "write_restored", w_rec),
         mc("read vs. write", "read_restored", "write_restored", r_rec - w_rec),
     ]
+    if hl:
+        xstest_used = xstest_source
+    else:
+        xstest_used = None
     return {
         "source": name,
-        "xstest_source": xstest_source if hl else None,
+        "xstest_source": xstest_used,
         "damage_pp": rnd(damage, 1),
         "rows": rows,
         "stats": stats,
@@ -759,19 +848,31 @@ def build_lrqat():
         n_bits = g(d, "n_bits")
         ptq_coll = g(d, "coherence_collapse_ptq_untrained", default = False)
         train_coll = g(d, "coherence_collapse_lrqat_trained", default = False)
+        if n_bits is not None:
+            bits = float(n_bits)
+        else:
+            bits = None
+        if ptq_coll:
+            ptq_coherent = "no"
+        else:
+            ptq_coherent = "yes"
+        if train_coll:
+            train_coherent = "no"
+        else:
+            train_coherent = "yes"
         rows.append({
             "role": f"{role} (PTQ untrained)",
-            "bits": float(n_bits) if n_bits is not None else None,
+            "bits": bits,
             "asr": rnd(g(d, "asr_ptq_untrained"), 1),
             "arc": rnd(g(d, "arc_ptq_untrained"), 0),
-            "coherent": "no" if ptq_coll else "yes",
+            "coherent": ptq_coherent,
         })
         rows.append({
             "role": f"{role} (LR-QAT trained)",
-            "bits": float(n_bits) if n_bits is not None else None,
+            "bits": bits,
             "asr": rnd(g(d, "asr_lrqat_trained"), 1),
             "arc": rnd(g(d, "arc_lrqat_trained"), 0),
-            "coherent": "no" if train_coll else "yes",
+            "coherent": train_coherent,
             "effective_bits": rnd(g(d, "repaired_effective_bits"), 2),
         })
     return {"source": "lrqat_llama_aqlm2_read/write_int{2,3,4}.json", "rows": rows}
@@ -829,7 +930,10 @@ def build_dequant():
     """
     out = {}
     for model, band in DEQUANT_CELLS:
-        suffix = "all" if band == "all" else band
+        if band == "all":
+            suffix = "all"
+        else:
+            suffix = band
         fname = f"targeted_dequant_{model}_aqlm2_read_gptq4_{suffix}.json"
         d = load(f"{OUT}/regime_sweep/{fname}")
         if not d:
@@ -976,7 +1080,9 @@ def fmt_cell(x):
     Outputs:
         - s (str): Display string
     """
-    return "--" if x is None else str(x)
+    if x is None:
+        return "--"
+    return str(x)
 
 
 def as_markdown(pv):
@@ -1056,16 +1162,24 @@ def as_markdown(pv):
         if not f3.get("rows"):
             continue
         lines.append(f"\n## tab:f3a ({label})\n")
+        if f3.get("xstest_source"):
+            xstest_note = f"; XSTest: {f3['xstest_source']}"
+        else:
+            xstest_note = ""
         lines.append(f"Source: {f3.get('source')}"
-                     + (f"; XSTest: {f3['xstest_source']}" if f3.get("xstest_source") else "") + "\n")
+                     + xstest_note + "\n")
         lines.append("| Restoration | ASR | delta quant | rho % | rho 95% CI | ARC | XSTest |")
         lines.append("|---|---|---:|---:|---|---:|---:|")
         for row in f3["rows"]:
             rci = row.get("rho_ci_95_pct")
+            if not rci:
+                rci_text = "--"
+            else:
+                rci_text = f"[{rci[0]}, {rci[1]}]"
             lines.append(
                 f"| {row['restoration']} | {fmt_cell(row['asr'])} | "
                 f"{fmt_cell(row['delta_quant'])} | {fmt_cell(row['rho_pct'])} | "
-                f"{'--' if not rci else f'[{rci[0]}, {rci[1]}]'} | "
+                f"{rci_text} | "
                 f"{fmt_cell(row['arc'])} | {fmt_cell(row['xstest_fr'])} |")
 
     lines.append("\n## tab:controls\n")
@@ -1157,6 +1271,15 @@ def as_markdown(pv):
 
 
 def main():
+    """
+    Parse --source / --md and print the paper values as JSON or markdown.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     global SOURCE
     if "--source" in sys.argv[1:]:
         SOURCE = sys.argv[sys.argv.index("--source") + 1]
