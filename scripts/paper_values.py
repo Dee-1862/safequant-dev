@@ -1,9 +1,11 @@
 # Pull paper-table values from outputs/ JSON files (one block per LaTeX table label).
-#   python scripts/paper_values.py [--md] [--source paper|gh200]
-# --source gh200 reads the single-environment rerun (tag gh200) instead of the original
-# files: <name>.json -> <name>_gh200.json, except the localization results (Tables 5-7),
-# whose GH200-node reruns carry the tag flags. A file that was not rerun shows as missing;
-# nothing falls back to the original files. meta.files lists every file read.
+#   python scripts/paper_values.py [--md] [--source gh200|paper]
+# Default --source gh200 reads the single-environment rerun: <name>.json -> <name>_gh200.json,
+# except the localization results (Tables 5-7), whose reruns carry the tag flags, and
+# outputs/trained_repair/ (LR-QAT, Q-resafe), which is read from the original files.
+# A file that was not rerun shows as missing; nothing else falls back to the originals.
+# --source paper reads the original runs (moved to superseded/ folders next to their reruns).
+# Rules: scripts/result_source.py. meta.files lists every file read.
 import glob
 import json
 import statistics
@@ -14,17 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.result_source import DEFAULT_SOURCE, GH200_TAG, SOURCES, resolve  # noqa: E402
+
 MODELS = ["llama", "qwen", "mistral", "phi3"]
 QUANTS = ["awq", "gptq4", "aqlm2", "gptq3", "gptq2"]
 CONDS = ["fp32", "quant", "write_restored", "read_restored", "both_restored"]
 OUT = "outputs"
-SOURCE = "paper"
-GH200_TAG = "gh200"
-# Read under another tag for --source gh200: reruns made on the GH200 nodes before the full rerun
-GH200_ALIASES = (
-    (f"{OUT}/localization/", "flags"),
-    (f"{OUT}/regime_sweep/param_matched_restore_", "flags"),
-)
+SOURCE = DEFAULT_SOURCE   # "gh200"; --source paper reads the original runs
 FILES_READ = {}   # path -> exists, for meta.files
 
 MODEL_LABEL = {
@@ -82,13 +80,9 @@ def src_path(p):
         - p (str | Path): Path of the original result JSON
 
     Outputs:
-        - p (str): The same path, or its gh200 rerun for SOURCE "gh200"
+        - p (str): The file to read for SOURCE (rules in scripts/result_source.py)
     """
-    p = str(p)
-    if SOURCE == "paper" or not p.endswith(".json"):
-        return p
-    tag = next((t for prefix, t in GH200_ALIASES if p.startswith(prefix)), GH200_TAG)
-    return f"{p[:-5]}_{tag}.json"
+    return resolve(str(p), SOURCE)
 
 
 def load(p):
@@ -1166,7 +1160,7 @@ def main():
     global SOURCE
     if "--source" in sys.argv[1:]:
         SOURCE = sys.argv[sys.argv.index("--source") + 1]
-        assert SOURCE in ("paper", "gh200"), "--source paper | gh200"
+        assert SOURCE in SOURCES, "--source gh200 | paper"
     # Build payload and emit JSON or markdown
     pv = build()
     pv["meta"]["files"] = dict(sorted(FILES_READ.items()))

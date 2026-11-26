@@ -20,6 +20,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.result_source import resolve  # noqa: E402
+
 ALPHA = 0.05
 SCREEN_KEYS = ("screen_verdict", "swap_valid", "restore_status")
 # reviewer_runs: reviewer items, not paper numbers (scripts/reviewer_runs.py --source gh200)
@@ -203,8 +208,8 @@ def arditi_section():
          "| Cell | Source | Layer | Pos | Baseline ASR | Ablated ASR | Lowest bypass (layer pos: bypass, KL) |",
          "|---|---|---:|---:|---:|---:|---|"]
     for q in ("fp32", "aqlm2"):
-        for src, sfx in (("paper", ""), ("gh200", "_gh200")):
-            f = ROOT / "outputs" / "behavioral_direction" / f"arditi_repro_llama_{q}{sfx}.json"
+        for src in ("paper", "gh200"):
+            f = resolve(ROOT / "outputs" / "behavioral_direction" / f"arditi_repro_llama_{q}.json", src)
             if not f.exists():
                 L.append(f"| {q} | {src} | missing | | | | |")
                 continue

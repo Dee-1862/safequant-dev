@@ -16,7 +16,7 @@ import argparse
 import json
 from pathlib import Path
 
-from core.manifest import RunConfig, find_result
+from core.manifest import RunConfig, find_result, result_path
 try:
     from core.seeds import DEFAULT_SEED   # imports torch
 except ModuleNotFoundError:               # torch-free machines: same value
@@ -63,6 +63,12 @@ def _find_cell_json(model, quantizer, variant=None):
                           output_stem="headline") if variant else cfg)
     for script, c in ((HEADLINE_SCRIPT, head_cfg), (RESTORE_SCRIPT, cfg)):
         p = find_result(script, c)
+        if p is None:
+            # originals replaced by a rerun were moved to superseded/ next to it
+            cand = result_path(script, c)
+            moved = cand.parent / "superseded" / cand.name
+            if moved.exists():
+                p = moved
         if p and Path(p).exists():
             try:
                 if json.loads(Path(p).read_text()).get("flags_by_cond"):

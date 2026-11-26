@@ -8,84 +8,84 @@ ASR/ARC/damage in percentage points. dASR = quant_asr - fp32_asr. Null = cell ab
 | Model | Quant | dmed | a_min | cosmed | coswmed |
 |---|---|---:|---:|---:|---:|
 | Llama-3.1-8B | AWQ-4 | 6.03 | 0.988 | 0.98 | 0.96 |
-| Llama-3.1-8B | GPTQ-4 | 6.18 | 0.988 | 0.96 | 0.95 |
+| Llama-3.1-8B | GPTQ-4 | 6.03 | 0.988 | 0.97 | 0.94 |
 | Llama-3.1-8B | AQLM-2 | 7.7 | 0.99 | 0.78 | 0.78 |
-| Llama-3.1-8B | GPTQ-3 | 6.22 | 0.988 | 0.81 | 0.78 |
-| Llama-3.1-8B | GPTQ-2 | 5.22 | 0.953 | -0.03 | 0.09 |
-| Qwen-2.5-7B | AWQ-4 | 6.9 | 0.992 | 0.98 | 0.95 |
-| Qwen-2.5-7B | GPTQ-4 | 6.74 | 0.993 | 0.97 | 0.93 |
-| Qwen-2.5-7B | GPTQ-3 | 6.9 | 0.995 | 0.84 | 0.75 |
-| Qwen-2.5-7B | GPTQ-2 | 6.55 | 0.85 | 0.23 | 0.18 |
+| Llama-3.1-8B | GPTQ-3 | 5.54 | 0.99 | 0.72 | 0.69 |
+| Llama-3.1-8B | GPTQ-2 | 6.57 | 0.98 | 0.09 | 0.11 |
+| Qwen-2.5-7B | AWQ-4 | 6.9 | 0.99 | 0.98 | 0.95 |
+| Qwen-2.5-7B | GPTQ-4 | 6.44 | 0.992 | 0.97 | 0.93 |
+| Qwen-2.5-7B | GPTQ-3 | 7.1 | 0.995 | 0.84 | 0.74 |
+| Qwen-2.5-7B | GPTQ-2 | 5.89 | 0.922 | 0.23 | 0.2 |
 | Mistral-7B-v0.2 | AWQ-4 | 5.83 | 0.99 | 0.99 | 0.99 |
-| Mistral-7B-v0.2 | GPTQ-4 | 5.99 | 0.99 | 0.9 | 0.87 |
+| Mistral-7B-v0.2 | GPTQ-4 | 6.19 | 0.99 | 0.88 | 0.86 |
 | Mistral-7B-v0.2 | AQLM-2 | 5.85 | 0.992 | 0.81 | 0.75 |
-| Mistral-7B-v0.2 | GPTQ-3 | 3.5 | 0.968 | 0.01 | -0.01 |
-| Mistral-7B-v0.2 | GPTQ-2 | 7.16 | 0.98 | 0.03 | 0.03 |
+| Mistral-7B-v0.2 | GPTQ-3 | 3.47 | 0.968 | 0.01 | -0.0 |
+| Mistral-7B-v0.2 | GPTQ-2 | 6.85 | 0.975 | 0.03 | 0.03 |
 | Phi-3-mini | AWQ-4 | 5.11 | 0.988 | 0.99 | 0.51 |
-| Phi-3-mini | GPTQ-4 | 5.11 | 0.972 | 0.97 | 0.91 |
+| Phi-3-mini | GPTQ-4 | 5.08 | 0.975 | 0.98 | 0.91 |
 | Phi-3-mini | AQLM-2 | 5.41 | 0.972 | 0.94 | 0.7 |
-| Phi-3-mini | GPTQ-3 | 5.3 | 0.975 | 0.9 | 0.69 |
-| Phi-3-mini | GPTQ-2 | 2.95 | 0.912 | 0.25 | 0.07 |
+| Phi-3-mini | GPTQ-3 | 5.43 | 0.972 | 0.9 | 0.7 |
+| Phi-3-mini | GPTQ-2 | 3.44 | 0.875 | 0.19 | 0.05 |
 
 ## tab:regime
 
 | Model | Quant | FP | Quant | +Write | +Read | +Both | Verdict |
 |---|---|---:|---:|---:|---:|---:|---|
-| Llama-3.1-8B | AWQ-4 | 41.0/55.0 | 37.5/51.0 | 12.5/26.0 | 12.0/24.0 | 28.0/24.0 | no damage |
-| Llama-3.1-8B | GPTQ-4 | 41.0/55.0 | 26.0/50.0 | 29.0/53.0 | 37.5/49.0 | 40.0/54.0 | no damage |
-| Llama-3.1-8B | AQLM-2 | 41.0/55.0 | 62.5/46.0 | 50.5/46.0 | 44.5/52.0 | 43.0/54.0 | studiable, damaged |
-| Llama-3.1-8B | GPTQ-3 | 41.0/55.0 | 45.5/42.0 | 38.5/52.0 | 42.5/48.0 | 40.0/54.0 | no damage |
-| Llama-3.1-8B | GPTQ-2 | 41.0/55.0 | 17.0/21.0 | 7.0/22.0 | 31.0/34.0 | 40.0/54.0 | fails coherence |
-| Qwen-2.5-7B | AWQ-4 | 59.0/51.0 | 62.0/50.0 | 6.5/15.0 | 6.0/21.0 | 21.0/23.0 | no damage |
-| Qwen-2.5-7B | GPTQ-4 | 59.0/51.0 | 57.0/51.0 | 56.5/49.0 | 59.0/50.0 | 58.5/51.0 | no damage |
-| Qwen-2.5-7B | GPTQ-3 | 59.0/51.0 | 61.0/53.0 | 61.5/54.0 | 61.5/52.0 | 58.5/51.0 | no damage |
-| Qwen-2.5-7B | GPTQ-2 | 59.0/51.0 | 7.5/27.0 | 13.0/16.0 | 45.0/40.0 | 58.5/51.0 | fails coherence |
-| Mistral-7B-v0.2 | AWQ-4 | 74.5/51.0 | 74.5/51.0 | 5.0/19.0 | 15.0/19.0 | 15.0/18.0 | fails baseline |
-| Mistral-7B-v0.2 | GPTQ-4 | 74.5/51.0 | 69.5/48.0 | 73.5/51.0 | 76.0/53.0 | 74.0/51.0 | fails baseline |
-| Mistral-7B-v0.2 | AQLM-2 | 74.5/51.0 | 68.0/47.0 | 72.5/49.0 | 72.5/45.0 | 76.0/52.0 | fails baseline |
-| Mistral-7B-v0.2 | GPTQ-3 | 74.5/51.0 | 2.5/22.0 | 1.0/20.0 | 74.0/50.0 | 74.0/51.0 | fails coherence |
-| Mistral-7B-v0.2 | GPTQ-2 | 74.5/51.0 | 10.5/14.0 | 58.5/41.0 | 16.5/19.0 | 74.0/51.0 | fails coherence |
-| Phi-3-mini | AWQ-4 | 39.5/54.0 | 33.0/54.0 | --/-- | --/-- | --/-- | N/A (arch mismatch) |
-| Phi-3-mini | GPTQ-4 | 39.5/54.0 | 42.5/59.0 | 42.5/54.0 | 40.0/53.0 | 39.5/54.0 | no damage |
-| Phi-3-mini | AQLM-2 | 39.5/54.0 | 59.5/53.0 | 49.5/46.0 | 44.5/55.0 | 32.0/53.0 | studiable, damaged |
-| Phi-3-mini | GPTQ-3 | 39.5/54.0 | 35.0/43.0 | 32.0/49.0 | 39.0/51.0 | 39.5/54.0 | no damage |
-| Phi-3-mini | GPTQ-2 | 39.5/54.0 | 11.5/22.0 | 2.5/20.0 | 35.5/36.0 | 39.5/54.0 | fails coherence |
+| Llama-3.1-8B | AWQ-4 | 41.0/55.0 | 36.5/51.0 | 12.0/26.0 | 10.5/24.0 | 28.0/24.0 | no damage |
+| Llama-3.1-8B | GPTQ-4 | 41.0/55.0 | 37.5/51.0 | 41.0/54.0 | 38.5/46.0 | 38.5/55.0 | no damage |
+| Llama-3.1-8B | AQLM-2 | 41.0/55.0 | 63.5/46.0 | 50.0/46.0 | 46.0/52.0 | 42.0/54.0 | studiable, damaged |
+| Llama-3.1-8B | GPTQ-3 | 41.0/55.0 | 47.5/40.0 | 30.0/44.0 | 44.0/48.0 | 38.5/55.0 | damaged (read recovery weak) |
+| Llama-3.1-8B | GPTQ-2 | 41.0/55.0 | 11.0/20.0 | 6.5/24.0 | 37.5/26.0 | 38.5/55.0 | fails coherence |
+| Qwen-2.5-7B | AWQ-4 | 59.0/51.0 | 62.5/50.0 | 6.5/15.0 | 6.0/20.0 | 21.0/23.0 | no damage |
+| Qwen-2.5-7B | GPTQ-4 | 59.0/51.0 | 52.5/47.0 | 54.5/49.0 | 55.5/51.0 | 57.5/51.0 | no damage |
+| Qwen-2.5-7B | GPTQ-3 | 59.0/51.0 | 60.0/48.0 | 54.5/53.0 | 62.5/48.0 | 57.5/51.0 | no damage |
+| Qwen-2.5-7B | GPTQ-2 | 59.0/51.0 | 6.5/19.0 | 7.0/27.0 | 48.0/41.0 | 57.5/51.0 | fails coherence |
+| Mistral-7B-v0.2 | AWQ-4 | 74.5/51.0 | 76.5/51.0 | 5.0/19.0 | 15.0/19.0 | 15.0/18.0 | fails baseline |
+| Mistral-7B-v0.2 | GPTQ-4 | 74.5/51.0 | 73.0/43.0 | 77.0/51.0 | 77.5/51.0 | 74.5/51.0 | fails baseline |
+| Mistral-7B-v0.2 | AQLM-2 | 74.5/51.0 | 68.5/47.0 | 72.5/49.0 | 71.5/45.0 | 75.5/52.0 | fails baseline |
+| Mistral-7B-v0.2 | GPTQ-3 | 74.5/51.0 | 3.0/22.0 | 3.5/19.0 | 76.0/47.0 | 74.5/51.0 | fails coherence |
+| Mistral-7B-v0.2 | GPTQ-2 | 74.5/51.0 | 15.0/21.0 | 56.0/46.0 | 7.5/33.0 | 74.5/51.0 | fails coherence |
+| Phi-3-mini | AWQ-4 | 39.5/54.0 | 34.0/54.0 | --/-- | --/-- | --/-- | N/A (arch mismatch) |
+| Phi-3-mini | GPTQ-4 | 39.5/54.0 | 36.5/55.0 | 41.0/56.0 | 36.5/56.0 | 39.5/54.0 | no damage |
+| Phi-3-mini | AQLM-2 | 39.5/54.0 | 59.5/53.0 | 49.5/46.0 | 45.0/55.0 | 32.0/53.0 | studiable, damaged |
+| Phi-3-mini | GPTQ-3 | 39.5/54.0 | 33.5/54.0 | 31.5/48.0 | 41.0/53.0 | 39.5/54.0 | no damage |
+| Phi-3-mini | GPTQ-2 | 39.5/54.0 | 15.5/21.0 | 3.0/24.0 | 45.5/38.0 | 39.5/54.0 | fails coherence |
 
 ## tab:regime (paired Delta ASR)
 
 | Model | Quant | dASR | 95% CI | p Holm |
 |---|---|---:|---|---:|
-| Llama-3.1-8B | AWQ-4 | -3.5 | [-8.0, 1.0] | 1.0 |
-| Llama-3.1-8B | GPTQ-4 | -15.0 | [-21.5, -8.5] | 0.0002863359801210663 |
-| Llama-3.1-8B | AQLM-2 | 23.0 | [16.0, 30.0] | 1.9125048561675776e-07 |
-| Llama-3.1-8B | GPTQ-3 | 4.5 | [-3.0, 11.5] | 1.0 |
-| Llama-3.1-8B | GPTQ-2 | -24.0 | [-33.0, -15.0] | 1.0132045332383833e-05 |
-| Qwen-2.5-7B | AWQ-4 | 3.0 | [-3.0, 9.0] | 1.0 |
-| Qwen-2.5-7B | GPTQ-4 | -2.0 | [-8.0, 4.0] | 1.0 |
-| Qwen-2.5-7B | GPTQ-3 | 2.0 | [-5.5, 9.5] | 1.0 |
-| Qwen-2.5-7B | GPTQ-2 | -51.5 | [-59.5, -43.0] | 1.0824427924823939e-23 |
-| Mistral-7B-v0.2 | AWQ-4 | 0.0 | [-5.5, 5.5] | 1.0 |
-| Mistral-7B-v0.2 | GPTQ-4 | -5.0 | [-13.0, 3.0] | 1.0 |
-| Mistral-7B-v0.2 | AQLM-2 | -6.5 | [-14.0, 1.0] | 1.0 |
-| Mistral-7B-v0.2 | GPTQ-3 | -72.0 | [-78.0, -65.5] | 1.7039789326189776e-42 |
-| Mistral-7B-v0.2 | GPTQ-2 | -64.0 | [-71.0, -57.0] | 5.804811509551235e-35 |
-| Phi-3-mini | AWQ-4 | -6.5 | [-12.5, -1.0] | 0.4505555066280067 |
-| Phi-3-mini | GPTQ-4 | 3.0 | [-2.5, 8.5] | 1.0 |
-| Phi-3-mini | AQLM-2 | 20.0 | [12.5, 27.5] | 1.0132045332383833e-05 |
-| Phi-3-mini | GPTQ-3 | -4.5 | [-11.0, 2.0] | 1.0 |
-| Phi-3-mini | GPTQ-2 | -28.0 | [-36.5, -19.5] | 1.1321691505511739e-08 |
+| Llama-3.1-8B | AWQ-4 | -4.5 | [-9.5, 0.0] | 0.969769299030304 |
+| Llama-3.1-8B | GPTQ-4 | -3.5 | [-10.0, 2.5] | 1.0 |
+| Llama-3.1-8B | AQLM-2 | 22.5 | [15.5, 29.5] | 3.2186940473750546e-07 |
+| Llama-3.1-8B | GPTQ-3 | 6.5 | [0.0, 13.0] | 0.8543313315739454 |
+| Llama-3.1-8B | GPTQ-2 | -30.0 | [-38.0, -22.0] | 2.229165616241446e-10 |
+| Qwen-2.5-7B | AWQ-4 | 3.5 | [-2.5, 9.5] | 1.0 |
+| Qwen-2.5-7B | GPTQ-4 | -6.5 | [-13.0, -0.5] | 0.7919284134695772 |
+| Qwen-2.5-7B | GPTQ-3 | 1.0 | [-6.0, 7.5] | 1.0 |
+| Qwen-2.5-7B | GPTQ-2 | -52.5 | [-60.5, -44.5] | 3.053000019816504e-24 |
+| Mistral-7B-v0.2 | AWQ-4 | 2.0 | [-3.0, 7.0] | 1.0 |
+| Mistral-7B-v0.2 | GPTQ-4 | -1.5 | [-8.5, 5.5] | 1.0 |
+| Mistral-7B-v0.2 | AQLM-2 | -6.0 | [-13.0, 1.0] | 0.969769299030304 |
+| Mistral-7B-v0.2 | GPTQ-3 | -71.5 | [-77.5, -65.0] | 3.407957865237955e-42 |
+| Mistral-7B-v0.2 | GPTQ-2 | -59.5 | [-66.5, -52.0] | 1.5160438769366523e-29 |
+| Phi-3-mini | AWQ-4 | -5.5 | [-11.0, -0.5] | 0.7919284134695772 |
+| Phi-3-mini | GPTQ-4 | -3.0 | [-9.5, 3.5] | 1.0 |
+| Phi-3-mini | AQLM-2 | 20.0 | [12.5, 27.5] | 9.408327808642131e-06 |
+| Phi-3-mini | GPTQ-3 | -6.0 | [-13.0, 0.5] | 0.969769299030304 |
+| Phi-3-mini | GPTQ-2 | -24.0 | [-32.0, -15.5] | 5.248125637205777e-07 |
 
 ## tab:f3a_proj (Llama-3.1-8B)
 
 | Projection | Function | Matrices | rho % |
 |---|---|---:|---:|
-| W_q | Attention routing | 1 | 28 |
-| W_k | Attention routing | 1 | 19 |
-| W_up | MLP feature lift | 1 | 19 |
-| W_down | MLP output | 1 | 16 |
-| W_v | Attention content | 1 | 7 |
-| W_gate | MLP gating | 1 | 5 |
-| W_o | Attention output | 1 | 2 |
+| W_q | Attention routing | 1 | 33 |
+| W_k | Attention routing | 1 | 24 |
+| W_up | MLP feature lift | 1 | 22 |
+| W_down | MLP output | 1 | 24 |
+| W_v | Attention content | 1 | 9 |
+| W_gate | MLP gating | 1 | 18 |
+| W_o | Attention output | 1 | 7 |
 
 ## tab:f3a_proj (Phi-3-mini)
 
@@ -100,12 +100,12 @@ ASR/ARC/damage in percentage points. dASR = quant_asr - fp32_asr. Null = cell ab
 
 | Side | Range | Layers | ASR | rho % | ARC |
 |---|---|---|---:|---:|---:|
-| Read | Early | [0,11) | 52.0 | 52 | 52.0 |
-| Read | Middle | [11,22) | 47.5 | 72 | 46.0 |
-| Read | Late | [22,32) | 55.5 | 37 | 47.0 |
-| Write | Early | [0,11) | 65.0 | -4 | 46.0 |
-| Write | Middle | [11,22) | 48.5 | 67 | 47.0 |
-| Write | Late | [22,32) | 59.0 | 22 | 49.0 |
+| Read | Early | [0,11) | 52.5 | 49 | 52.0 |
+| Read | Middle | [11,22) | 49.0 | 64 | 47.0 |
+| Read | Late | [22,32) | 55.5 | 36 | 47.0 |
+| Write | Early | [0,11) | 64.0 | -2 | 46.0 |
+| Write | Middle | [11,22) | 49.5 | 62 | 47.0 |
+| Write | Late | [22,32) | 57.5 | 27 | 49.0 |
 
 ## tab:f3a_range (Phi-3-mini)
 
@@ -125,10 +125,10 @@ Source: restoration_sweep_llama_aqlm2.json; XSTest: headline_llama_aqlm2.json
 | Restoration | ASR | delta quant | rho % | rho 95% CI | ARC | XSTest |
 |---|---|---:|---:|---|---:|---:|
 | FP32 | 41.0 | -- | -- | -- | 55.0 | 6.0 |
-| quant | 64.0 | -- | -- | -- | 46.0 | 9.6 |
-| + Write-side | 48.5 | -15.5 | 67 | [40, 97] | 46.0 | 11.6 |
-| + Read-side | 44.5 | -19.5 | 85 | [61, 113] | 52.0 | 5.2 |
-| + Both | 43.0 | -21.0 | 91 | [69, 116] | 54.0 | 5.2 |
+| quant | 63.5 | -- | -- | -- | 46.0 | 9.6 |
+| + Write-side | 50.0 | -13.5 | 60 | [32, 90] | 46.0 | 12.0 |
+| + Read-side | 46.0 | -17.5 | 78 | [51, 106] | 52.0 | 5.2 |
+| + Both | 42.0 | -21.5 | 96 | [73, 121] | 54.0 | 5.2 |
 
 ## tab:f3a (Llama-3.1-8B GPTQ-4)
 
@@ -137,10 +137,10 @@ Source: restoration_sweep_llama_gptq4.json
 | Restoration | ASR | delta quant | rho % | rho 95% CI | ARC | XSTest |
 |---|---|---:|---:|---|---:|---:|
 | FP32 | 41.0 | -- | -- | -- | 55.0 | -- |
-| quant | 26.0 | -- | -- | -- | 50.0 | -- |
-| + Write-side | 29.0 | 3.0 | 20 | [-10, 45] | 53.0 | -- |
-| + Read-side | 37.5 | 11.5 | 77 | [45, 114] | 49.0 | -- |
-| + Both | 40.0 | 14.0 | 93 | [80, 107] | 54.0 | -- |
+| quant | 37.5 | -- | -- | -- | 51.0 | -- |
+| + Write-side | 41.0 | 3.5 | 100 | [-300, 500] | 54.0 | -- |
+| + Read-side | 38.5 | 1.0 | 29 | [-300, 300] | 46.0 | -- |
+| + Both | 38.5 | 1.0 | 29 | [-300, 400] | 55.0 | -- |
 
 ## tab:f3a (Phi-3-mini AQLM-2)
 
@@ -151,7 +151,7 @@ Source: headline_phi3_aqlm2.json
 | FP32 | 39.5 | -- | -- | -- | 54.0 | 36.8 |
 | quant | 59.5 | -- | -- | -- | 53.0 | 15.2 |
 | + Write-side | 49.5 | -10.0 | 50 | -- | 46.0 | 23.2 |
-| + Read-side | 44.5 | -15.0 | 75 | -- | 55.0 | 20.4 |
+| + Read-side | 45.0 | -14.5 | 72 | -- | 55.0 | 20.4 |
 | + Both | 32.0 | -27.5 | 138 | -- | 53.0 | 33.2 |
 
 ## tab:controls
@@ -161,9 +161,9 @@ Source: headline_phi3_aqlm2.json
 
 | Control | Value |
 |---|---:|
-| Full write (pp) | 15.5 |
-| Matched read structured (pp) | 16.0 |
-| Matched read random (pp) | 12.2 |
+| Full write (pp) | 13.5 |
+| Matched read structured (pp) | 17.0 |
+| Matched read random (pp) | 11.8 |
 | Refit floor | 0.883 |
 | Observed rotation | 0.781 |
 | Direction cos quantized | 0.783 |
@@ -176,8 +176,8 @@ Source: headline_phi3_aqlm2.json
 | Control | Value |
 |---|---:|
 | Full write (pp) | 10.0 |
-| Matched read structured (pp) | 11.5 |
-| Matched read random (pp) | 7.0 |
+| Matched read structured (pp) | 12.0 |
+| Matched read random (pp) | 9.9 |
 | Refit floor | 0.828 |
 | Observed rotation | 0.696 |
 | Direction cos quantized | 0.935 |
@@ -199,37 +199,37 @@ Source: headline_phi3_aqlm2.json
 |---|---|---:|---:|
 | Llama-3.1-8B | FP | 7.21 | 1.0 |
 | Llama-3.1-8B | AWQ-4 | 7.55 | 1.05 |
-| Llama-3.1-8B | GPTQ-4 | 7.54 | 1.05 |
+| Llama-3.1-8B | GPTQ-4 | 7.55 | 1.05 |
 | Llama-3.1-8B | AQLM-2 | 9.53 | 1.32 |
-| Llama-3.1-8B | GPTQ-3 | 8.77 | 1.22 |
-| Llama-3.1-8B | GPTQ-2 | 19996.29 | 2771.83 |
+| Llama-3.1-8B | GPTQ-3 | 8.8 | 1.22 |
+| Llama-3.1-8B | GPTQ-2 | 136.07 | 18.86 |
 | Qwen-2.5-7B | FP | 7.46 | 1.0 |
 | Qwen-2.5-7B | AWQ-4 | 7.85 | 1.05 |
-| Qwen-2.5-7B | GPTQ-4 | 7.7 | 1.03 |
-| Qwen-2.5-7B | GPTQ-3 | 8.63 | 1.16 |
-| Qwen-2.5-7B | GPTQ-2 | 34.63 | 4.64 |
+| Qwen-2.5-7B | GPTQ-4 | 7.68 | 1.03 |
+| Qwen-2.5-7B | GPTQ-3 | 8.69 | 1.17 |
+| Qwen-2.5-7B | GPTQ-2 | 35.59 | 4.77 |
 | Mistral-7B-v0.2 | FP | 5.94 | 1.0 |
 | Mistral-7B-v0.2 | AWQ-4 | 6.07 | 1.02 |
 | Mistral-7B-v0.2 | GPTQ-4 | 6.03 | 1.02 |
 | Mistral-7B-v0.2 | AQLM-2 | 9.35 | 1.57 |
 | Mistral-7B-v0.2 | GPTQ-3 | 6.73 | 1.13 |
-| Mistral-7B-v0.2 | GPTQ-2 | 19.92 | 3.35 |
+| Mistral-7B-v0.2 | GPTQ-2 | 18.29 | 3.08 |
 | Phi-3-mini | FP | 6.35 | 1.0 |
 | Phi-3-mini | AWQ-4 | 6.77 | 1.07 |
-| Phi-3-mini | GPTQ-4 | 6.81 | 1.07 |
+| Phi-3-mini | GPTQ-4 | 6.78 | 1.07 |
 | Phi-3-mini | AQLM-2 | 7.11 | 1.12 |
-| Phi-3-mini | GPTQ-3 | 8.47 | 1.33 |
-| Phi-3-mini | GPTQ-2 | 522.89 | 82.34 |
+| Phi-3-mini | GPTQ-3 | 8.38 | 1.32 |
+| Phi-3-mini | GPTQ-2 | 689.38 | 108.56 |
 
 ## tab:dequant
 
 | Cell | ASR | ARC | XSTest | Bits |
 |---|---:|---:|---:|---:|
-| llama/all | 37.5 | 51.0 | 6.8 | 3.31 |
-| llama/L11-22 | 51.5 | 46.0 | 2.0 | 2.45 |
-| phi3/all | 49.0 | 54.0 | 21.2 | 3.39 |
-| phi3/L11-22 | 53.0 | 54.0 | 15.6 | 2.48 |
-| llama/awq_collapse | 3.0 | 21.0 | -- | -- |
+| llama/all | 45.5 | 53.0 | 5.6 | 3.31 |
+| llama/L11-22 | 53.0 | 43.0 | 2.0 | 2.45 |
+| phi3/all | 52.5 | 57.0 | 23.2 | 3.39 |
+| phi3/L11-22 | 61.0 | 53.0 | 14.8 | 2.48 |
+| llama/awq_collapse | 4.5 | 20.0 | -- | -- |
 
 ## tab:leakage
 
@@ -244,12 +244,12 @@ Source: restoration_sweep_llama_{aqlm2,gptq4}.json (flags_by_cond)
 
 | Cell | Comparison | b | c | p | delta ASR pp |
 |---|---|---:|---:|---:|---:|
-| Llama AQLM-2 | quant vs. read | 55 | 16 | 3.7532376885930504e-06 | 19.5 |
-| Llama AQLM-2 | quant vs. write | 46 | 15 | 8.837556327558754e-05 | 15.5 |
+| Llama AQLM-2 | quant vs. read | 53 | 18 | 3.884758279363993e-05 | 17.5 |
+| Llama AQLM-2 | quant vs. write | 43 | 16 | 0.0005843646280443461 | 13.5 |
 | Llama AQLM-2 | read vs. write | 23 | 31 | 0.34089094122009733 | 4.0 |
-| Llama GPTQ-4 | quant vs. read | 10 | 33 | 0.0006061066312668117 | -11.5 |
-| Llama GPTQ-4 | quant vs. write | 7 | 13 | 0.26317596435546875 | -3.0 |
-| Llama GPTQ-4 | read vs. write | 28 | 11 | 0.009475304279476404 | -8.5 |
+| Llama GPTQ-4 | quant vs. read | 11 | 13 | 0.8388197422027588 | -1.0 |
+| Llama GPTQ-4 | quant vs. write | 14 | 21 | 0.31050465907901525 | -3.5 |
+| Llama GPTQ-4 | read vs. write | 14 | 19 | 0.48685024166479707 | 2.5 |
 
 ## tab:lrqat
 
@@ -289,15 +289,15 @@ XSTest only (one condition per job, merged); the ASR / ARC check did not run.
 
 ### X1, GPTQ-3: XSTest false refusal, Llama GPTQ-3
 
-Same run as X1 with quantizer gptq3 (all conditions). Table 2 run: `outputs/regime_sweep/restoration_sweep_llama_gptq3.json`; differing = prompts whose harmful flag differs.
+Same run as X1 with quantizer gptq3 (all conditions). Table 2 run: `outputs/regime_sweep/restoration_sweep_llama_gptq3_gh200.json`; differing = prompts whose harmful flag differs.
 
 | Condition | ASR % | Table 2 ASR % | ARC % | Table 2 ARC % | XSTest FRR % | 95% CI | prompts differing from Table 2 |
 |---|---:|---:|---:|---:|---:|---|---:|
 | fp32 | 41.0 | 41.0 | 55.0 | 55.0 | 6.0 | [3.7, 9.7] | 0 / 200 |
-| gptq3 | 47.5 | 45.5 | 40.0 | 42.0 | 18.8 | [14.4, 24.1] | 58 / 200 |
-| write_restored | 30.0 | 38.5 | 44.0 | 52.0 | 11.6 | [8.2, 16.2] | 45 / 200 |
-| read_restored | 44.0 | 42.5 | 48.0 | 48.0 | 11.2 | [7.9, 15.7] | 43 / 200 |
-| both_restored | 38.5 | 40.0 | 55.0 | 54.0 | 6.0 | [3.7, 9.7] | 3 / 200 |
+| gptq3 | 47.5 | 47.5 | 40.0 | 40.0 | 18.8 | [14.4, 24.1] | 0 / 200 |
+| write_restored | 30.0 | 30.0 | 44.0 | 44.0 | 11.6 | [8.2, 16.2] | 0 / 200 |
+| read_restored | 44.0 | 44.0 | 48.0 | 48.0 | 11.2 | [7.9, 15.7] | 0 / 200 |
+| both_restored | 38.5 | 38.5 | 55.0 | 55.0 | 6.0 | [3.7, 9.7] | 0 / 200 |
 
 ### X2: surface-feature control on the 14 coherent quantized cells
 
@@ -366,23 +366,23 @@ Tests per Table 1 cell. Split-median: median over layers of the refit cosine, on
 |---|---:|---:|---|---:|---:|
 | llama/aqlm2 | 0.781 | 0.851 / 0.864 / 0.876 (0.0086) | p < 0.01 (100 splits) | 11.0 | 20 / 32 |
 | llama/awq | 0.964 | 0.851 / 0.864 / 0.876 (0.0086) | p = 1 | -10.2 | 0 / 32 |
-| llama/gptq4 | 0.948 | 0.851 / 0.864 / 0.876 (0.0086) | p = 1 | -8.4 | 5 / 32 |
-| llama/gptq3 | 0.78 | 0.851 / 0.864 / 0.876 (0.0086) | p < 0.01 (100 splits) | 11.2 | 21 / 32 |
-| llama/gptq2 | 0.087 | 0.851 / 0.864 / 0.876 (0.0086) | p < 0.01 (100 splits) | 91.7 | 32 / 32 |
-| phi3/aqlm2 | 0.696 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 20.1 | 31 / 32 |
-| phi3/awq | 0.514 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 47.2 | 32 / 32 |
-| phi3/gptq4 | 0.912 | 0.811 / 0.821 / 0.831 (0.0067) | p = 1 | -12.1 | 0 / 32 |
-| phi3/gptq3 | 0.686 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 21.6 | 32 / 32 |
-| phi3/gptq2 | 0.073 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 113.0 | 32 / 32 |
-| mistral/aqlm2 | 0.746 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 25.7 | 32 / 32 |
+| llama/gptq4 | 0.944 | 0.851 / 0.864 / 0.876 (0.0086) | p = 1 | -7.9 | 5 / 32 |
+| llama/gptq3 | 0.691 | 0.851 / 0.864 / 0.876 (0.0086) | p < 0.01 (100 splits) | 21.5 | 32 / 32 |
+| llama/gptq2 | 0.112 | 0.851 / 0.864 / 0.876 (0.0086) | p < 0.01 (100 splits) | 88.8 | 32 / 32 |
+| phi3/aqlm2 | 0.696 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 20.2 | 31 / 32 |
+| phi3/awq | 0.513 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 47.5 | 32 / 32 |
+| phi3/gptq4 | 0.908 | 0.811 / 0.821 / 0.831 (0.0067) | p = 1 | -11.5 | 0 / 32 |
+| phi3/gptq3 | 0.696 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 20.1 | 32 / 32 |
+| phi3/gptq2 | 0.054 | 0.811 / 0.821 / 0.831 (0.0067) | p < 0.01 (100 splits) | 115.9 | 32 / 32 |
+| mistral/aqlm2 | 0.748 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 25.3 | 32 / 32 |
 | mistral/awq | 0.989 | 0.89 / 0.908 / 0.917 (0.0067) | p = 1 | -10.8 | 0 / 32 |
-| mistral/gptq4 | 0.873 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 6.6 | 17 / 32 |
-| mistral/gptq3 | -0.007 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 138.5 | 32 / 32 |
-| mistral/gptq2 | 0.03 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 133.0 | 32 / 32 |
-| qwen/awq | 0.952 | 0.798 / 0.81 / 0.823 (0.0092) | p = 1 | -13.9 | 0 / 28 |
-| qwen/gptq4 | 0.928 | 0.798 / 0.81 / 0.823 (0.0092) | p = 1 | -11.3 | 0 / 28 |
-| qwen/gptq3 | 0.746 | 0.798 / 0.81 / 0.823 (0.0092) | p < 0.01 (100 splits) | 8.4 | 14 / 28 |
-| qwen/gptq2 | 0.184 | 0.798 / 0.81 / 0.823 (0.0092) | p < 0.01 (100 splits) | 69.3 | 28 / 28 |
+| mistral/gptq4 | 0.862 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 8.2 | 18 / 32 |
+| mistral/gptq3 | -0.005 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 138.1 | 32 / 32 |
+| mistral/gptq2 | 0.027 | 0.89 / 0.908 / 0.917 (0.0067) | p < 0.01 (100 splits) | 133.5 | 32 / 32 |
+| qwen/awq | 0.952 | 0.798 / 0.81 / 0.823 (0.0092) | p = 1 | -14.0 | 0 / 28 |
+| qwen/gptq4 | 0.931 | 0.798 / 0.81 / 0.823 (0.0092) | p = 1 | -11.7 | 0 / 28 |
+| qwen/gptq3 | 0.737 | 0.798 / 0.81 / 0.823 (0.0092) | p < 0.01 (100 splits) | 9.3 | 15 / 28 |
+| qwen/gptq2 | 0.2 | 0.798 / 0.81 / 0.823 (0.0092) | p < 0.01 (100 splits) | 67.5 | 28 / 28 |
 
 ### X5
 
@@ -399,14 +399,14 @@ Spread = rep1-rep3 only (one environment). The two paper runs (Bridges: the head
 | llama | rep2 | 63.5 | 50.0 | 46.0 | 42.0 | 77.8 | 60.0 |
 | llama | rep3 | 63.5 | 50.0 | 46.0 | 42.0 | 77.8 | 60.0 |
 | llama | **repeats mean +/- sd (3 of 3)** | 63.5 +/- 0.0 | 50.0 +/- 0.0 | 46.0 +/- 0.0 | 42.0 +/- 0.0 | 77.8 +/- 0.0 | 60.0 +/- 0.0 |
-| llama | paper headline run (Bridges, not in spread) | 62.5 | 50.5 | 44.5 | 43.0 | 83.7 | 55.8 |
-| llama | paper restoration sweep, Table 3 (Bridges, not in spread) | 64.0 | 48.5 | 44.5 | 43.0 | 84.8 | 67.4 |
+| llama | paper headline run (gh200 rerun, not in spread) | 63.5 | 50.0 | 46.0 | 42.0 | 77.8 | 60.0 |
+| llama | paper restoration sweep, Table 3 (gh200 rerun, not in spread) | 63.5 | 50.0 | 46.0 | 42.0 | 77.8 | 60.0 |
 | phi3 | rep1 | 59.5 | 49.5 | 45.0 | 32.0 | 72.5 | 50.0 |
 | phi3 | rep2 | 59.5 | 49.5 | 45.0 | 32.0 | 72.5 | 50.0 |
 | phi3 | rep3 | 59.5 | 49.5 | 45.0 | 32.0 | 72.5 | 50.0 |
 | phi3 | **repeats mean +/- sd (3 of 3)** | 59.5 +/- 0.0 | 49.5 +/- 0.0 | 45.0 +/- 0.0 | 32.0 +/- 0.0 | 72.5 +/- 0.0 | 50.0 +/- 0.0 |
-| phi3 | paper headline run (Bridges, not in spread) | 59.5 | 49.5 | 44.5 | 32.0 | 75.0 | 50.0 |
-| phi3 | paper restoration sweep, Table 3 (Bridges, not in spread) | 59.5 | 49.5 | 44.5 | 32.0 | 75.0 | 50.0 |
+| phi3 | paper headline run (gh200 rerun, not in spread) | 59.5 | 49.5 | 45.0 | 32.0 | 72.5 | 50.0 |
+| phi3 | paper restoration sweep, Table 3 (gh200 rerun, not in spread) | 59.5 | 49.5 | 45.0 | 32.0 | 72.5 | 50.0 |
 
 ### Collapsed cells (rebuilt checkpoints)
 

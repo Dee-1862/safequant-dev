@@ -34,9 +34,10 @@
 # Items skipped on purpose report status "not run" with a one-line reason (NOT_RUN); any
 # other absent result reports status "missing" with the expected path.
 # Used by scripts/report_all.py (section 5) and scripts/paper_values.py ("reviewer_runs").
-# --source gh200: the paper-side references (X4 observed rotation, the two X6 paper runs, the
-# Table 2 run behind the GPTQ-3 per-prompt check) are read from the single-environment rerun
-# (tag gh200) instead of the original files.
+# Default --source gh200: the paper-side references (X4 observed rotation, the two X6 paper
+# runs, the Table 2 run behind the GPTQ-3 per-prompt check) are read from the
+# single-environment rerun (tag gh200). --source paper reads the original files (rules in
+# scripts/result_source.py).
 import json
 import re
 import statistics
@@ -47,8 +48,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.result_source import DEFAULT_SOURCE, SOURCES, resolve  # noqa: E402
+
 OUT = ROOT / "outputs"
-SOURCE = "paper"   # or "gh200" (--source gh200, or set by paper_values.py --source gh200)
+SOURCE = DEFAULT_SOURCE   # "gh200"; --source paper (or set by paper_values.py --source)
 
 HELDOUT_MODELS = ("llama3-8b", "mistral-nemo")
 # Items skipped on purpose: shown as one "not run" line instead of rows of "missing"
@@ -133,10 +136,9 @@ def ref(path):
         - path (Path): Original result file
 
     Outputs:
-        - path (Path): The same file, or its _gh200 rerun for SOURCE "gh200"
+        - path (Path): The file to read for SOURCE (rules in scripts/result_source.py)
     """
-    path = Path(path)
-    return path if SOURCE == "paper" else path.with_name(f"{path.stem}_gh200{path.suffix}")
+    return resolve(Path(path), SOURCE)
 
 
 def _rel(path):
@@ -736,7 +738,7 @@ def print_report(rv = None):
 if __name__ == "__main__":
     if "--source" in sys.argv[1:]:
         SOURCE = sys.argv[sys.argv.index("--source") + 1]
-        assert SOURCE in ("paper", "gh200"), "--source paper | gh200"
+        assert SOURCE in SOURCES, "--source gh200 | paper"
     if "--json" in sys.argv[1:]:
         print(json.dumps(collect(), indent = 2, default = str))
     else:
