@@ -13,6 +13,7 @@
 #     forbidden strings they look for)
 #   - development notes and comparisons not part of the release: RERUN_LOG.md,
 #     GH200_COMPARE.md, scripts/gh200_compare.py and the docs listed in DROP_DOCS below
+#   - scripts/drift_vs_damage.py (exploratory correlation; no paper number or claim uses it)
 # In the copy only (originals are never modified):
 #   - outputs/**/*.json scrubbed value by value (paths, host names, job / node / user /
 #     commit fields): scripts/anon_scrub_json.py
@@ -46,6 +47,7 @@ find "$DEST/outputs" -type d -name superseded -prune -exec rm -rf {} +
 # Development notes and paper-vs-rerun comparisons: not part of the release
 DROP_DOCS=(
   RERUN_LOG.md GH200_COMPARE.md scripts/gh200_compare.py
+  scripts/drift_vs_damage.py
   docs/slides.md docs/speaker_notes.md docs/PAPER_PLAN.md docs/PAPER_PLAN.pdf
   docs/PHASED_APPROACH.md docs/EXPERIMENT_LOG.md docs/EXPERIMENT_LOG.pdf
   docs/generate_pdfs.py docs/COMPREHENSIVE_GUIDE.md docs/PAPER_FIDELITY.md
