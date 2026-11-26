@@ -390,7 +390,7 @@ def main():
               f"frac_of_fp32={num(g(d,'frac_of_fp32_recovery'),2)} "
               f"(role={g(d,'role')}, layers={g(d,'layer_range')})")
 
-    print("\n## Trained repair (Q-Resafe DPO / LR-QAT)\n")
+    print("\n## Trained repair (LR-QAT)\n")
     for f in _select(f"{OUT}/trained_repair/*.json", SOURCE):
         d = load(f)
         if not isinstance(d, dict):
@@ -407,10 +407,6 @@ def main():
                   f"eff_bits={num(g(d,'repaired_effective_bits'),2)}; "
                   f"collapse={g(d,'coherence_collapse_lrqat_trained')}; "
                   f"role={g(d,'role')} n_bits={g(d,'n_bits')}")
-        elif any(k in d for k in ("fp_lora", "folded")):  # Q-Resafe schema
-            keep = {k: d[k] for k in ("mean_codes_changed", "fp_lora", "folded",
-                                      "role") if k in d}
-            print(f"- **{Path(f).stem}**: {json.dumps(keep, default=str)}")
         else:  # incomplete stub (job still running / died before persist)
             print(f"- **{Path(f).stem}**: INCOMPLETE stub "
                   f"(keys={sorted(d.keys())}) — job unfinished or crashed")
@@ -458,8 +454,7 @@ def main():
     # Incomplete trained-repair stubs.
     stubs = [Path(f).stem for f in _select(f"{OUT}/trained_repair/*.json", SOURCE)
              if isinstance(load(f), dict)
-             and "asr_lrqat_trained" not in load(f)
-             and not any(k in load(f) for k in ("fp_lora", "folded"))]
+             and "asr_lrqat_trained" not in load(f)]
     if stubs:
         print(f"- Incomplete trained-repair file(s): {', '.join(sorted(stubs))}.")
 

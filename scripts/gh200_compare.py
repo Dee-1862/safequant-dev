@@ -240,7 +240,6 @@ def build(paper, gh):
     missing = [f for f, ok in gh.get("meta", {}).get("files", {}).items() if not ok]
     tail = ["## Not rerun\n", "Left out of the rerun by plan (training runs; their gh200 cells read as missing):", "",
             "- `tab:lrqat`: LR-QAT read/write int2/int3/int4 (trained and untrained PTQ rows)",
-            "- `tab:trained_repair`: Q-Resafe DPO grid (full, read, write at r128-r2048)",
             "- Qwen AQLM-2 restoration sweep: no such cell in either source (no Qwen AQLM-2 checkpoint)", "",
             "Tables with no gh200 values at all: "
             + (", ".join(f"`{t}`" for t in not_rerun_tables) or "none") + ".", "",

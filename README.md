@@ -10,11 +10,13 @@ Randomness is pinned to seed **42**.
 
 ## Where the reported numbers come from
 
-All reported numbers come from one evaluation per configuration on GH200 GPUs, except the two
-trained-repair tables (LR-QAT and Q-resafe), which come from an earlier run. The GH200
+All reported numbers come from one evaluation per configuration on GH200 GPUs, except LR-QAT,
+which comes from an earlier run. The GH200
 results are the files tagged `_gh200` (the localization reruns behind Tables 5-7 are tagged
-`_flags`); the two trained-repair tables read the files in `outputs/trained_repair/`.
+`_flags`); the LR-QAT table reads the files in `outputs/trained_repair/`.
 `scripts/result_source.py` holds these rules, and every table script follows them by default.
+
+Q-Resafe is not compared because its released code omits the paper's weight selection.
 
 ## Two environments
 

@@ -10,15 +10,13 @@ Use these only for plumbing. Numbers from smoke runs are **not** paper results.
 1. Login node   →  git pull + pytest (CPU)
 2. Env check    →  sbatch scripts/tests/00_env_check.sbatch
 3. GPU smoke    →  llama/aqlm2 + phi3/aqlm2 (can run in parallel)
-4. Optional     →  qresafe pairs smokes (llama, phi3)
-5. Full grid    →  only after 1–3 look clean
+4. Full grid    →  only after 1–3 look clean
 ```
 
 Or submit the full chain with Slurm dependencies:
 
 ```bash
 bash scripts/tests/submit_smoke.sh
-SKIP_PAIRS=1 bash scripts/tests/submit_smoke.sh   # env + both cells only
 SKIP_LLAMA=1 bash scripts/tests/submit_smoke.sh   # phi only
 SKIP_PHI=1 bash scripts/tests/submit_smoke.sh     # llama only
 ```
@@ -69,15 +67,6 @@ Each runs, with small sample sizes:
 Phi-3 specifically exercises the fused `qkv_proj` / `gate_up_proj` layout (and the pinned FP revision in `config.py`).
 
 Success looks like: job exits 0, JSONs under `outputs/`. Cos-sim / ASR at these `n_*` are noisy — ignore magnitude.
-
-## 4. Optional Q-Resafe pairs smokes
-
-```bash
-sbatch scripts/tests/02_smoke_qresafe_pairs.sbatch          # llama
-sbatch scripts/tests/04_smoke_qresafe_pairs_phi3.sbatch     # phi3
-```
-
-Skip until cell smokes are green; still expensive vs step 3.
 
 ## After smoke is green
 

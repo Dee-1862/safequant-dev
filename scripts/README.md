@@ -36,14 +36,14 @@ python scripts/paper_values.py --md > PAPER_TABLES.md
 python run_pipeline.py --results
 ```
 
-Tables: `tab:geometry`, `tab:regime`, `tab:f3a_proj`, `tab:f3a_range`, `tab:f3a`, `tab:controls`, `tab:trained_repair`, `tab:lrqat`, `tab:ppl`, `tab:dequant`, `tab:leakage`, `table:stats`.
+Tables: `tab:geometry`, `tab:regime`, `tab:f3a_proj`, `tab:f3a_range`, `tab:f3a`, `tab:controls`, `tab:lrqat`, `tab:ppl`, `tab:dequant`, `tab:leakage`, `table:stats`.
 
 ## Submit examples
 
 ```bash
 cd "${REPO_ROOT:-$PWD}"
 sbatch scripts/headline/headline_eval_llama.sbatch
-sbatch scripts/trained_repair/qresafe_pairs.sbatch
+sbatch scripts/trained_repair/lrqat_llama.sbatch
 sbatch scripts/regime_sweep/wikitext_ppl.sbatch
 ```
 
@@ -57,5 +57,4 @@ sbatch --account="$SLURM_ACCOUNT" scripts/headline/headline_eval_llama.sbatch   
 
 - Jobs run `python -m experiments.<claim>.<module>` from `$REPO_ROOT`.
 - Result JSONs go under `outputs/<claim>/` via `core.manifest.save_result`.
-- Q-Resafe pairs default to **anonymized** output (hashes only). The pairs sbatch passes `--store_text` for local DPO training.
-- Do not commit `outputs/` or displacement-pair files with full harmful prompt text.
+- Do not commit files with full harmful prompt text.

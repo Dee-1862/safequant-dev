@@ -18,7 +18,6 @@ INTERESTING = [
     "selected_layer", "selected_pos", "operative",
     "recovery_pp_4bit", "recovery_pp_fp32", "frac_of_fp32_recovery",
     "role", "layer_range", "source_quant",
-    "mean_codes_changed", "fp_lora", "folded",
 ]
 
 

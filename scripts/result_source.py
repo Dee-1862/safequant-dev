@@ -4,7 +4,7 @@
 gh200 (default): the single-environment rerun, <name>.json -> <name>_gh200.json, except
   - outputs/localization/ and outputs/regime_sweep/param_matched_restore_*: reruns tagged
     "flags" (<name>_flags.json)
-  - outputs/trained_repair/ (LR-QAT and Q-resafe): the original files, which the paper uses
+  - outputs/trained_repair/ (LR-QAT): the original files, which the paper uses
   Nothing else falls back to the original files; a missing rerun reads as missing.
 paper: the original runs. Originals that were replaced by a rerun live in a superseded/
   folder next to their rerun; they are looked up there when not found in place.

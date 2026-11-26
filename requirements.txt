@@ -42,8 +42,5 @@ pytest==8.*                  # [guess] tests/test_anchors.py
 #                            forced in core/model_loader.py), --no-build-isolation
 # autoawq==0.2.*     [guess] transformers' native AWQ loading; --no-deps so it cannot
 #                            downgrade transformers/torch
-# Not pip: experiments/trained_repair/qresafe_fold.py imports `src.aq` from an AQLM repo
-# checkout (set AQLM_REPO in .env).
-#
 # sq_autogptq (GPTQ generation only, scripts/quantize_gptq.py) is a separate env:
 #   auto-gptq==0.7.1  transformers==4.44.2  torch==2.2.2  numpy<2   (see make_envs.sh)

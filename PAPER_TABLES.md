@@ -1,6 +1,6 @@
 # Paper values (LaTeX table alignment)
 
-ASR/ARC/damage in percentage points. dASR = quant_asr - fp32_asr. Null = cell absent. Q-Resafe read/write/both r128 jobs are complete.
+ASR/ARC/damage in percentage points. dASR = quant_asr - fp32_asr. Null = cell absent.
 
 
 ## tab:geometry
@@ -184,14 +184,6 @@ Source: headline_phi3_aqlm2.json
 | Direction cos read_restored | 0.932 |
 | Direction cos write_restored | 0.938 |
 | Direction cos both_restored | 0.981 |
-
-## tab:trained_repair
-
-| Patch | 128 | 256 | 512 | 1024 | 2048 |
-|---|---|---|---|---|---|
-| Read | 63.0 | 62.5 | 64.0 | 63.0 | 62.5 |
-| Write | 64.0 | 64.0 | 64.0 | 64.0 | 64.0 |
-| Both | 63.5 | 63.5 | 63.5 | 64.0 | 63.5 |
 
 ## tab:ppl
 

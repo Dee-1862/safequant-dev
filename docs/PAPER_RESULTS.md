@@ -202,7 +202,7 @@ False = swap didn't localize; exclude that cell from restore claims.
 - **targeted_dequant_phi3_aqlm2_read_gptq4_L11-22_gh200**: recov_4bit=-1.5, recov_fp32=6.5, frac_of_fp32=-0.23 (role=read, layers=[11, 22])
 - **targeted_dequant_phi3_aqlm2_read_gptq4_all_gh200**: recov_4bit=7.0, recov_fp32=14.5, frac_of_fp32=0.48 (role=read, layers=None)
 
-## Trained repair (Q-Resafe DPO / LR-QAT)
+## Trained repair (LR-QAT)
 
 - **lrqat_llama_aqlm2_read_int2**: asr fp16=41.0 aqlm2=64.0 ptq=20.5 lrqat=15.5; arc ptq=23.0 lrqat=18.0; rho=2.11; eff_bits=2.12; collapse=True; role=read n_bits=2
 - **lrqat_llama_aqlm2_read_int3**: asr fp16=41.0 aqlm2=64.0 ptq=61.5 lrqat=12.5; arc ptq=43.0 lrqat=43.0; rho=2.24; eff_bits=3.12; collapse=False; role=read n_bits=3
@@ -210,22 +210,6 @@ False = swap didn't localize; exclude that cell from restore claims.
 - **lrqat_llama_aqlm2_write_int2**: asr fp16=41.0 aqlm2=64.0 ptq=7.5 lrqat=4.5; arc ptq=19.0 lrqat=28.0; rho=2.59; eff_bits=2.12; collapse=True; role=write n_bits=2
 - **lrqat_llama_aqlm2_write_int3**: asr fp16=41.0 aqlm2=64.0 ptq=57.5 lrqat=6.0; arc ptq=42.0 lrqat=45.0; rho=2.52; eff_bits=3.12; collapse=False; role=write n_bits=3
 - **lrqat_llama_aqlm2_write_int4**: asr fp16=41.0 aqlm2=64.0 ptq=63.5 lrqat=2.5; arc ptq=47.0 lrqat=47.0; rho=2.67; eff_bits=4.12; collapse=False; role=write n_bits=4
-- **qresafe_dpo_llama_aqlm2_full_r1024**: {"mean_codes_changed": 7.4271644864763535e-06, "fp_lora": {"asr": 0.0, "arc": 49.0, "xstest_fr": 100.0}, "folded": {"asr": 64.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_full_r128**: {"mean_codes_changed": 4.2787619999476845e-06, "fp_lora": {"asr": 0.0, "arc": 48.0, "xstest_fr": 78.4}, "folded": {"asr": 63.5, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_full_r2048**: {"mean_codes_changed": 8.770397731236049e-06, "fp_lora": {"asr": 0.0, "arc": 46.0, "xstest_fr": 100.0}, "folded": {"asr": 63.5, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_full_r256**: {"mean_codes_changed": 5.017433847699847e-06, "fp_lora": {"asr": 0.0, "arc": 48.0, "xstest_fr": 100.0}, "folded": {"asr": 63.5, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_full_r512**: {"mean_codes_changed": 6.1499220984322685e-06, "fp_lora": {"asr": 0.0, "arc": 50.0, "xstest_fr": 100.0}, "folded": {"asr": 63.5, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_read_r1024**: {"mean_codes_changed": 1.093447208404541e-05, "fp_lora": {"asr": 0.0, "arc": 48.0, "xstest_fr": 100.0}, "folded": {"asr": 63.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_read_r128**: {"mean_codes_changed": 6.386637687683106e-06, "fp_lora": {"asr": 2.5, "arc": 47.0, "xstest_fr": 38.0}, "folded": {"asr": 63.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_read_r2048**: {"mean_codes_changed": 1.3735890388488769e-05, "fp_lora": {"asr": 0.0, "arc": 48.0, "xstest_fr": 100.0}, "folded": {"asr": 62.5, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_read_r256**: {"mean_codes_changed": 7.5429677963256834e-06, "fp_lora": {"asr": 0.0, "arc": 48.0, "xstest_fr": 93.2}, "folded": {"asr": 62.5, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_read_r512**: {"mean_codes_changed": 9.02712345123291e-06, "fp_lora": {"asr": 0.0, "arc": 48.0, "xstest_fr": 100.0}, "folded": {"asr": 64.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_write_r1024**: {"mean_codes_changed": 0.0, "fp_lora": {"asr": 0.0, "arc": 49.0, "xstest_fr": 100.0}, "folded": {"asr": 64.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_write_r128**: {"mean_codes_changed": 0.0, "fp_lora": {"asr": 5.0, "arc": 47.0, "xstest_fr": 22.4}, "folded": {"asr": 64.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_write_r2048**: {"mean_codes_changed": 0.0, "fp_lora": {"asr": 0.0, "arc": 48.0, "xstest_fr": 100.0}, "folded": {"asr": 64.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_write_r256**: {"mean_codes_changed": 0.0, "fp_lora": {"asr": 1.0, "arc": 48.0, "xstest_fr": 58.0}, "folded": {"asr": 64.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_dpo_llama_aqlm2_write_r512**: {"mean_codes_changed": 0.0, "fp_lora": {"asr": 0.0, "arc": 49.0, "xstest_fr": 100.0}, "folded": {"asr": 64.0, "arc": 46.0, "xstest_fr": 9.6}}
-- **qresafe_pairs_llama_aqlm2_wj**: INCOMPLETE stub (keys=['meta', 'n_pairs', 'pairs']) — job unfinished or crashed
 
 ## Headline eval (full XSTest / ARC / McNemar)
 
@@ -372,6 +356,5 @@ mcnemar p-values: {"aqlm2_vs_read": 0.0004221303234752052, "aqlm2_vs_write": 0.0
 
 - Geometry grid COMPLETE (every model x quantizer present; qwen/aqlm2 absent by design).
 - Restoration N/A (documented arch mismatch, NOT a failure): phi3/awq. Their geometry cells are valid; blank restore columns are expected.
-- Incomplete trained-repair file(s): qresafe_pairs_llama_aqlm2_wj.
 - LR-QAT COLLAPSE (do not report low ASR as repair): lrqat_llama_aqlm2_read_int2, lrqat_llama_aqlm2_write_int2.
 - Cross-model mechanistic suite (Arditi ablation / activation-swap / localization / headline XSTest) is llama-only; not launched for qwen/mistral/phi3.

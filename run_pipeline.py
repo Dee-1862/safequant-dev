@@ -127,26 +127,6 @@ def _dequant():
     return out
 
 
-def _qresafe():
-    """
-    Table 7 commands: Q-Resafe DPO over ranks and masks.
-
-    Inputs:
-        - None
-
-    Outputs:
-        - out (list[list[str]]): One argv list per step
-    """
-    out = []
-    for r in (128, 256, 512, 1024, 2048):
-        for mask in ("read", "write", "full"):
-            out.append(M("experiments.trained_repair.qresafe_dpo",
-                         "--mask", mask, "--r", r, "--alpha", 2 * r, "--tag", f"r{r}",
-                         "--beta", 0.01, "--epochs", 1, "--lr", "5e-7",
-                         "--n_eval", 200, "--opt8bit", "--seed", 42))
-    return out
-
-
 def _lrqat():
     """
     Table 8 commands: LR-QAT for each role and bit width.
@@ -193,7 +173,6 @@ PIPELINE = {
                   + [M("experiments.signal_geometry.cosmed_after_restore", "--model", m,
                        "--quantizer", "aqlm2", "--n_calib", 200)
                      for m in ("llama7b", "phi3")]),
-    "7": ("Table 7  tab:trained_repair (Q-Resafe fold-reverts; read/write/full x ranks)", _qresafe),
     "8": ("Table 8  tab:lrqat (LR-QAT, role x 2/3/4-bit)", _lrqat),
     "dequant": ("Table tab:dequant (GPTQ-4 read replacement on AQLM-2)", _dequant),
     "leakage": ("Prose control: probe leakage (TF-IDF surface + XSTest; Llama+Phi-3)",

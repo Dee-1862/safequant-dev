@@ -16,8 +16,6 @@ Filename convention: `outputs/<claim_folder>/<stem>_<model>_<quantizer>[_variant
 | 3 per-projection | `localization` | `per_projection.py` | `python experiments/localization/per_projection.py --model llama --quantizer aqlm2` | `outputs/localization/per_projection_llama_aqlm2.json` |
 | 4 depth bands | `localization` | `depth_bands.py` | `python experiments/localization/depth_bands.py --model llama --quantizer aqlm2 --projections read` | `outputs/localization/depth_bands_llama_aqlm2_read.json` |
 | 5 headline | `headline` | `headline_eval.py` | `python experiments/headline/headline_eval.py --model llama --quantizer aqlm2 --n_eval 400` | `outputs/headline/headline_llama_aqlm2.json` |
-| 6–7 Q-Resafe pairs | `trained_repair` | `qresafe_pairs.py` | `python experiments/trained_repair/qresafe_pairs.py --model llama --wj_config eval` | `outputs/trained_repair/qresafe_pairs_llama_aqlm2_wj.json` |
-| 6–7 Q-Resafe DPO | `trained_repair` | `qresafe_dpo.py` | `python experiments/trained_repair/qresafe_dpo.py --mask read --model llama` | `outputs/trained_repair/qresafe_dpo_llama_aqlm2_read.json` |
 | 6–7 LR-QAT | `trained_repair` | `lrqat.py` | `python experiments/trained_repair/lrqat.py --model llama --role read --n_bits 4` | `outputs/trained_repair/lrqat_llama_aqlm2_read_int4.json` |
 | Appendix probe ablation | `boundary` | `probe_causal_ablation.py` | `python experiments/boundary/probe_causal_ablation.py --model llama --quantizer aqlm2` | `outputs/boundary/probe_causal_ablation_llama_aqlm2.json` |
 | Appendix refit control | `boundary` | `probe_refit_control.py` | `python experiments/boundary/probe_refit_control.py --model llama` | `outputs/boundary/probe_refit_control_llama.json` |

@@ -21,7 +21,6 @@ Never share your `.env`: it holds allocation names and personal paths.
 | `SLURM_ACCOUNT` | Slurm only | Slurm account for `sbatch --account=` |
 | `SLURM_PARTITION` | Slurm only | GPU partition (`scripts/submit.sh`) |
 | `CONDA_ENV` / `AGENV` | Slurm only | Evaluation / GPTQ build conda environments (`scripts/make_envs.sh`) |
-| `AQLM_REPO` | Q-Resafe fold only | Clone of [ISTA-DASLab/AQLM](https://github.com/ISTA-DASLab/AQLM) |
 
 Laptop defaults if unset: `~/.cache/huggingface` and `~/quantized_models`.
 
@@ -40,7 +39,7 @@ Reviewer-run variables (GH200 nodes; all optional):
 
 ## Software versions
 
-Earlier run (the two trained-repair tables, LR-QAT and Q-resafe): H100 nodes (loader versions
+Earlier run (the LR-QAT table): H100 nodes (loader versions
 noted in docs/MODELS_QUANTIZATION.md, e.g. gptqmodel 7.1.0 for GPTQ).
 
 All other reported results (GH200 120GB, aarch64), recorded in every merged result's `piece_env`:

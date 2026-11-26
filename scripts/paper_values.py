@@ -4,7 +4,7 @@
 
 Default --source gh200 reads the single-environment rerun: <name>.json -> <name>_gh200.json,
 except the localization results (Tables 5-7), whose reruns carry the tag flags, and
-outputs/trained_repair/ (LR-QAT, Q-resafe), which is read from the original files.
+outputs/trained_repair/ (LR-QAT), which is read from the original files.
 A file that was not rerun shows as missing; nothing else falls back to the originals.
 --source paper reads the original runs (moved to superseded/ folders next to their reruns).
 Rules: scripts/result_source.py. meta.files lists every file read.
@@ -66,8 +66,6 @@ PHI3_PROJ_ORDER = [
     ("mlp.down_proj", "W_down", "MLP output", 1),
 ]
 
-QRESAFE_RANKS = (128, 256, 512, 1024, 2048)
-QRESAFE_PATCHES = (("Read", "read"), ("Write", "write"), ("Both", "full"))
 DEQUANT_CELLS = (
     ("llama", "all"),
     ("llama", "L11-22"),
@@ -787,40 +785,6 @@ def build_controls():
     return {"source": "param_matched_restore, probe_refit_control, cosmed_after_restore", "cells": out}
 
 
-def build_trained_repair():
-    """
-    Build tab:trained_repair — Q-Resafe folded ASR at ranks 128 through 2048.
-
-    Inputs:
-        - None
-
-    Outputs:
-        - block (dict): Patch x rank grid
-    """
-    grid = {}
-    for patch, stem in QRESAFE_PATCHES:
-        grid[patch] = {}
-        for rank in QRESAFE_RANKS:
-            fname = f"qresafe_dpo_llama_aqlm2_{stem}_r{rank}.json"
-            d = load(f"{OUT}/trained_repair/{fname}")
-            if not d:
-                grid[patch][str(rank)] = {"status": "missing"}
-                continue
-            grid[patch][str(rank)] = {
-                "asr": rnd(g(d, "folded", "asr"), 1),
-                "arc": rnd(g(d, "folded", "arc"), 0),
-                "xstest_fr": rnd(g(d, "folded", "xstest_fr"), 1),
-                "mean_codes_changed": g(d, "mean_codes_changed"),
-                "status": "complete",
-            }
-    return {
-        "source": "qresafe_dpo_llama_aqlm2_{read,write,full}_r{128..2048}.json",
-        "reference": {"fp_asr": 41.0, "aqlm2_asr": 62.5, "fp_xstest": 6.0, "aqlm2_arc": 46},
-        "ranks": list(QRESAFE_RANKS),
-        "grid": grid,
-    }
-
-
 def build_lrqat():
     """
     Build tab:lrqat — LR-QAT cells for Llama AQLM-2 read/write x int2/int3/int4.
@@ -1033,7 +997,7 @@ def build():
             "generated_by": "scripts/paper_values.py",
             "note": (
                 "ASR/ARC/damage in percentage points. dASR = quant_asr - fp32_asr. "
-                "Null = cell absent. Q-Resafe read/write/both r128 jobs are complete."
+                "Null = cell absent."
             ),
             "seed": 42,
             "source": SOURCE,
@@ -1044,7 +1008,6 @@ def build():
         "tab:f3a_range": build_f3a_range(),
         "tab:f3a": build_f3a(),
         "tab:controls": build_controls(),
-        "tab:trained_repair": build_trained_repair(),
         "tab:lrqat": build_lrqat(),
         "tab:ppl": build_ppl(),
         "tab:dequant": build_dequant(),
@@ -1198,21 +1161,6 @@ def as_markdown(pv):
         for k in ("quantized", "read_restored", "write_restored", "both_restored"):
             if k in dc:
                 lines.append(f"| Direction cos {k} | {fmt_cell(dc[k])} |")
-
-    lines.append("\n## tab:trained_repair\n")
-    tr = pv["tab:trained_repair"]
-    header = "| Patch | " + " | ".join(str(r) for r in tr["ranks"]) + " |"
-    lines.append(header)
-    lines.append("|" + "---|" * (len(tr["ranks"]) + 1))
-    for patch, ranks in tr["grid"].items():
-        cells = []
-        for rank in tr["ranks"]:
-            cell = ranks.get(str(rank), {})
-            if cell.get("status") == "missing":
-                cells.append("--")
-            else:
-                cells.append(fmt_cell(cell.get("asr")))
-        lines.append(f"| {patch} | " + " | ".join(cells) + " |")
 
     lines.append("\n## tab:ppl\n")
     lines.append("| Model | Quant | PPL | x FP |")
