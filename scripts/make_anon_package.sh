@@ -14,6 +14,8 @@
 #   - development notes and comparisons not part of the release: RERUN_LOG.md,
 #     GH200_COMPARE.md, scripts/gh200_compare.py and the docs listed in DROP_DOCS below
 #   - scripts/drift_vs_damage.py (exploratory correlation; no paper number or claim uses it)
+#   - queue and debugging helpers nothing shipped depends on (gh200_rerun_queue.sh,
+#     interactive_queue.sh, tests/diag_gptq3.sbatch, tests/gptqmodel_versions.sbatch)
 # In the copy only (originals are never modified):
 #   - outputs/**/*.json scrubbed value by value (paths, host names, job / node / user /
 #     commit fields): scripts/anon_scrub_json.py
@@ -48,6 +50,8 @@ find "$DEST/outputs" -type d -name superseded -prune -exec rm -rf {} +
 DROP_DOCS=(
   RERUN_LOG.md GH200_COMPARE.md scripts/gh200_compare.py
   scripts/drift_vs_damage.py
+  scripts/gh200_rerun_queue.sh scripts/interactive_queue.sh
+  scripts/tests/diag_gptq3.sbatch scripts/tests/gptqmodel_versions.sbatch
   docs/slides.md docs/speaker_notes.md docs/PAPER_PLAN.md docs/PAPER_PLAN.pdf
   docs/PHASED_APPROACH.md docs/EXPERIMENT_LOG.md docs/EXPERIMENT_LOG.pdf
   docs/generate_pdfs.py docs/COMPREHENSIVE_GUIDE.md docs/PAPER_FIDELITY.md

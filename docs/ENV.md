@@ -80,7 +80,7 @@ On a login node, find your Slurm account(s) with the cluster's account tool (oft
 # .env
 SLURM_ACCOUNT=<your GPU allocation account>
 SLURM_PARTITION=<GPU partition>
-SLURM_INTERACTIVE_PARTITION=<interactive GPU partition>   # optional: scripts/interactive_queue.sh, probe_interactive_chain.sh
+SLURM_INTERACTIVE_PARTITION=<interactive GPU partition>   # optional: scripts/probe_interactive_chain.sh
 SLURM_CPU_PARTITION=<CPU partition>                       # optional: setup job (downloads) runs here
 SLURM_CPU_ACCOUNT=<your CPU allocation account>           # required with SLURM_CPU_PARTITION
 HF_HOME=/path/on/project/fs/hf_cache      # large filesystem, not $HOME
