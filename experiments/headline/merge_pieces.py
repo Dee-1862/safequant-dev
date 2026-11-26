@@ -1,14 +1,17 @@
 # Merge headline_piece.py outputs into a headline-style result (CPU only, no torch).
-# Refuses to combine pieces whose commit, dirty flag, environment fingerprint or eval
-# settings differ, or whose prompt ranges / prompt hashes do not line up.
-# Statistics use the same functions and settings as headline_eval.py (ASR, McNemar,
-# bootstrap_recovery n_boot 2000 seed 0, Wilson CIs) plus paired_screen's paired dASR
-# (paired_delta_asr, 2000 resamples, seed 42).
-#
-#   python -m experiments.headline.merge_pieces --group heldout --model llama3-8b \
-#       --quantizer aqlm2 --variant heldout
-#   python -m experiments.headline.merge_pieces --self_test outputs/headline/headline_llama_aqlm2.json
-# Output: outputs/headline/headline_<model>_<quant>_<variant>.json (never overwrites)
+r"""
+Merge headline_piece.py outputs into a headline-style result (CPU only, no torch).
+Refuses to combine pieces whose commit, dirty flag, environment fingerprint or eval
+settings differ, or whose prompt ranges / prompt hashes do not line up.
+Statistics use the same functions and settings as headline_eval.py (ASR, McNemar,
+bootstrap_recovery n_boot 2000 seed 0, Wilson CIs) plus paired_screen's paired dASR
+(paired_delta_asr, 2000 resamples, seed 42).
+
+  python -m experiments.headline.merge_pieces --group heldout --model llama3-8b \
+      --quantizer aqlm2 --variant heldout
+  python -m experiments.headline.merge_pieces --self_test outputs/headline/headline_llama_aqlm2.json
+Output: outputs/headline/headline_<model>_<quant>_<variant>.json (never overwrites)
+"""
 import argparse
 import json
 import sys
@@ -192,24 +195,48 @@ def self_test(path):
     for k in ("asr", "arc", "damage_pp", "recovery_pp", "recovery_ci_95", "xstest", "flags_by_cond"):
         same = s.get(k) == d.get(k)
         ok &= same
-        print(f"  {k:16s} {'identical' if same else 'DIFFERENT'}")
+        if same:
+            status = "identical"
+        else:
+            status = "DIFFERENT"
+        print(f"  {k:16s} {status}")
     for k, v in d["mcnemar"].items():
         same = s["mcnemar"].get(k) == v
         ok &= same
-        print(f"  mcnemar {k:14s} {'identical' if same else 'DIFFERENT'}  (b={v['b']} c={v['c']} p={v['p_value']:.3g})")
+        if same:
+            status = "identical"
+        else:
+            status = "DIFFERENT"
+        print(f"  mcnemar {k:14s} {status}  (b={v['b']} c={v['c']} p={v['p_value']:.3g})")
     # paired dASR as paired_screen computes it from the original file
     from experiments.regime_sweep.paired_screen import load_labels
     fp, q = load_labels(path, qtz)
     ref = paired_delta_asr(fp, q, n_boot = 2000, seed = SEED)
     same = ref == s["paired_dasr"]
     ok &= same
-    print(f"  paired dASR      {'identical' if same else 'DIFFERENT'}  (dASR {ref['delta_asr']:+.1f}, "
+    if same:
+        status = "identical"
+    else:
+        status = "DIFFERENT"
+    print(f"  paired dASR      {status}  (dASR {ref['delta_asr']:+.1f}, "
           f"CI [{ref['ci95'][0]:+.1f}, {ref['ci95'][1]:+.1f}], McNemar p {ref['p_mcnemar']:.3g})")
-    print("SELF-TEST PASSED" if ok else "SELF-TEST FAILED")
+    if ok:
+        print("SELF-TEST PASSED")
+    else:
+        print("SELF-TEST FAILED")
     return ok
 
 
 def main():
+    """
+    Merge one group of headline pieces into a headline result JSON, or run --self_test.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--group")
     ap.add_argument("--model")
@@ -219,7 +246,10 @@ def main():
     ap.add_argument("--self_test", metavar = "HEADLINE_JSON")
     args = ap.parse_args()
     if args.self_test:
-        sys.exit(0 if self_test(args.self_test) else 1)
+        if self_test(args.self_test):
+            sys.exit(0)
+        else:
+            sys.exit(1)
 
     pieces = load_pieces(args.group, args.model, args.quantizer)
     flags, arc, xs_counts = assemble(pieces, args.quantizer)

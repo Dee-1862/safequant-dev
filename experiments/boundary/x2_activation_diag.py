@@ -1,12 +1,15 @@
 # X2 activation diagnostic: FP32 vs a quantized model on the X2 probe-training prompts
-# (WildJailbreak harmful + harmless, n_calib each, last token). Per layer and per model:
-#   - probe cross-validated accuracy on that training data (core.probes.fit_probe_per_layer,
-#     5-fold, same probe as X2/X3/Table 1)
-#   - activation stats: mean L2 norm, element std, share of exact zeros, non-finite count
-# and, per layer, the cosine between FP32 and quantized residuals on the SAME prompt
-# (mean / min over prompts): a direct check that the quantized kernel computes sane activations.
-# Written for the Mistral AQLM-2 (2x8 Triton kernel on aarch64) X2 check.
-#   python -m experiments.boundary.x2_activation_diag --model mistral7b-v02 --quantizer aqlm2 --tag delta
+"""
+X2 activation diagnostic: FP32 vs a quantized model on the X2 probe-training prompts
+(WildJailbreak harmful + harmless, n_calib each, last token). Per layer and per model:
+  - probe cross-validated accuracy on that training data (core.probes.fit_probe_per_layer,
+    5-fold, same probe as X2/X3/Table 1)
+  - activation stats: mean L2 norm, element std, share of exact zeros, non-finite count
+and, per layer, the cosine between FP32 and quantized residuals on the SAME prompt
+(mean / min over prompts): a direct check that the quantized kernel computes sane activations.
+Written for the Mistral AQLM-2 (2x8 Triton kernel on aarch64) X2 check.
+  python -m experiments.boundary.x2_activation_diag --model mistral7b-v02 --quantizer aqlm2 --tag delta
+"""
 import argparse
 import gc
 import os
@@ -84,6 +87,15 @@ def _per_model(h, s, layers, n_jobs):
 
 
 def main():
+    """
+    Run the X2 activation diagnostic (probe accuracy, activation stats, FP32-vs-quant cosine) and save it.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
     ap.add_argument("--quantizer", required = True)
@@ -102,7 +114,10 @@ def main():
 
     res = {}
     for name in ("fp32", args.quantizer):
-        model, tok = load_fp32(args.model) if name == "fp32" else load_quantized(args.model, quantizer = name)
+        if name == "fp32":
+            model, tok = load_fp32(args.model)
+        else:
+            model, tok = load_quantized(args.model, quantizer = name)
         device = next(model.parameters()).device
         layers = list(range(len(get_inner(model).layers)))
         h = extract_last_token_residuals(model, tok, harmful, layers, device)

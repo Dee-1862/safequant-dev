@@ -77,6 +77,15 @@ def eval_condition(model, tokenizer, name, wj_items, arc_items, xstest_items, ma
 
 
 def main():
+    """
+    Run the headline eval (FP32, quantized, read/write/both restored) and save the result JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
@@ -98,9 +107,13 @@ def main():
     # Seed and open the raw checkpoint path up front
     set_global_seed(DEFAULT_SEED)
     qtz = args.quantizer
+    if args.subset_seed is not None:
+        subset_part = f"subset{args.subset_seed}"
+    else:
+        subset_part = None
     variant = "_".join(
         x for x in (
-            f"subset{args.subset_seed}" if args.subset_seed is not None else None,
+            subset_part,
             args.tag,
         ) if x
     ) or None

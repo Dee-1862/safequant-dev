@@ -36,7 +36,9 @@ def _cos(a, b):
 
     # Guard against near-zero norms
     na, nb = np.linalg.norm(a), np.linalg.norm(b)
-    return 0.0 if na < 1e-12 or nb < 1e-12 else float(np.dot(a, b) / (na * nb))
+    if na < 1e-12 or nb < 1e-12:
+        return 0.0
+    return float(np.dot(a, b) / (na * nb))
 
 
 def _fit_w(h_list, s_list):
@@ -77,6 +79,15 @@ def _fit_pair(H, S, hA, hB, sA, sB):
 
 
 def main():
+    """
+    Measure the FP32 probe refit noise floor (cosine between probes fit on disjoint halves).
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
@@ -90,9 +101,15 @@ def main():
     args = ap.parse_args()
 
     # Multi-split runs get their own filename and never overwrite the single-split result
-    variant = f"splits{args.n_splits}" if args.n_splits != 1 else None
+    if args.n_splits != 1:
+        variant = f"splits{args.n_splits}"
+    else:
+        variant = None
     if args.tag:
-        variant = f"{variant}_{args.tag}" if variant else args.tag
+        if variant:
+            variant = f"{variant}_{args.tag}"
+        else:
+            variant = args.tag
     if variant:
         assert_new_result(
             _SCRIPT, RunConfig(model = args.model, omit_quantizer = True, variant = variant)
@@ -121,15 +138,16 @@ def main():
         hp, sp = rng.permutation(nh), rng.permutation(ns)
         splits.append((hp[: nh // 2], hp[nh // 2 :], sp[: ns // 2], sp[ns // 2 :]))
 
-    # Per-layer cosine between independent probe fits, for every split. The fits are
-    # independent and deterministic (fixed random_state), so they run in parallel across
-    # the job's CPUs (SQ_FIT_JOBS, default = OMP_NUM_THREADS or all CPUs); results come
-    # back in submission order, identical to the serial loop.
+    # Per-layer cosine between independent probe fits, for every split
     H = {L: np.stack([t.numpy() for t in h[L]]) for L in layers}
     S = {L: np.stack([t.numpy() for t in s[L]]) for L in layers}
+
+    # Fits run in parallel across the job's CPUs (SQ_FIT_JOBS, default = OMP_NUM_THREADS or all CPUs)
     n_jobs = int(os.environ.get("SQ_FIT_JOBS") or os.environ.get("OMP_NUM_THREADS") or os.cpu_count())
     tasks = [(L, hA, hB, sA, sB) for hA, hB, sA, sB in splits for L in layers]
     print(f"Fitting {2 * len(tasks)} probes on {n_jobs} workers", flush = True)
+
+    # Fits are independent and deterministic (fixed random_state); results come back in submission order
     cos_vals = Parallel(n_jobs = n_jobs, verbose = 5)(
         delayed(_fit_pair)(H[L], S[L], hA, hB, sA, sB) for L, hA, hB, sA, sB in tasks
     )
@@ -160,11 +178,11 @@ def main():
         "cos_floor_per_layer": {str(k): v for k, v in cos_floor.items()},
     }
     if args.n_splits != 1:
-        # Refit distance = 1 - cos(wA, wB). The floor is the 95th percentile of the
-        # FP-vs-FP refit distance (pooled over layers x splits, plus per layer); the
-        # matching cosine floor is 1 - that distance (= 5th percentile of cos).
+        # Refit distance = 1 - cos(wA, wB); floor = 95th percentile of FP-vs-FP refit distance
         all_cos = np.array([c for L in layers for c in cos_by_split[L]])
         dist_p95 = float(np.percentile(1.0 - all_cos, 95))
+
+        # Pooled over layers x splits, plus per layer; matching cosine floor = 1 - distance (5th pct of cos)
         data["summary_splits"] = {
             "n_splits": args.n_splits,
             "refit_distance_p95_pooled": dist_p95,

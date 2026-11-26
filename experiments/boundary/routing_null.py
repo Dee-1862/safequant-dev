@@ -45,6 +45,15 @@ def _summary(op_list):
 
 
 def main():
+    """
+    Per-prompt operative layers of the quantized model under the FP32 and quantized directions (routing null).
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
@@ -55,8 +64,14 @@ def main():
     args = ap.parse_args()
 
     # Resolve token position and optional normalize variant label
-    token_pos = args.token_pos if args.token_pos is not None else default_token_pos(args.model)
-    variant = "norm" if args.normalize else None
+    if args.token_pos is not None:
+        token_pos = args.token_pos
+    else:
+        token_pos = default_token_pos(args.model)
+    if args.normalize:
+        variant = "norm"
+    else:
+        variant = None
 
     # Load calibration harmful and harmless prompts
     harmful = load_wildjailbreak_prompts(n_samples = args.n_calib, config = "train")

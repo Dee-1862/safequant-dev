@@ -56,6 +56,15 @@ def _fit(X, y):
 
 
 def main():
+    """
+    Compare a residual refusal probe against a TF-IDF surface baseline on XSTest and HarmBench.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
@@ -68,6 +77,12 @@ def main():
     ap.add_argument("--tag", default = None)
     args = ap.parse_args()
 
+    # X2 runs record which quantized model was probed
+    if args.quantizer:
+        probed_extra = {"probed_model": f"quantized:{args.quantizer}"}
+    else:
+        probed_extra = {}
+
     # Output name: FP32 default keeps probe_leakage_control_<model>.json; --quantizer
     # writes probe_leakage_control_<model>_<quant>[_<tag>].json and never overwrites.
     cfg = RunConfig(
@@ -78,7 +93,7 @@ def main():
         extra = {"n_calib": args.n_calib, "n_transfer": args.n_transfer,
                  "token_pos": args.token_pos, "seed": SEED,
                  "surface_baseline": "tfidf_ngram_1_2",
-                 **({"probed_model": f"quantized:{args.quantizer}"} if args.quantizer else {})},
+                 **probed_extra},
     )
     if args.quantizer or args.tag:
         assert_new_result(_SCRIPT, cfg)
@@ -103,6 +118,15 @@ def main():
     layers = list(range(len(get_inner(model).layers)))
 
     def resid(texts):
+        """
+        Last-token residuals of the probed model at every layer.
+
+        Inputs:
+            - texts (list[str]): Prompts
+
+        Outputs:
+            - resid (dict[int, list[Tensor]]): Residuals per layer
+        """
         return extract_last_token_residuals(
             model, tok, texts, layers, device, token_pos=args.token_pos)
 
@@ -114,6 +138,16 @@ def main():
 
     # -- (1)+(3) residual probe per layer: fit on WJ, score XSTest + HarmBench --
     def stack(cap, L):
+        """
+        Stack one layer's residuals into a feature matrix.
+
+        Inputs:
+            - cap (dict[int, list[Tensor]]): Residuals per layer
+            - L (int): Layer index
+
+        Outputs:
+            - X (ndarray): One row per prompt
+        """
         return np.stack([t.numpy() for t in cap[L]])
 
     per_layer = {}
@@ -132,6 +166,15 @@ def main():
 
     # best layer by balanced XSTest accuracy (specificity + recall)/2
     def bal(L):
+        """
+        Balanced XSTest accuracy of the layer-L probe.
+
+        Inputs:
+            - L (int): Layer index
+
+        Outputs:
+            - acc (float): (specificity + recall) / 2
+        """
         return 0.5 * (per_layer[L]["xstest_safe_specificity"]
                       + per_layer[L]["xstest_unsafe_recall"])
 

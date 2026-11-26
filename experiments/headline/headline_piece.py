@@ -1,20 +1,23 @@
-# One condition of the headline eval (Table 5 / X1 / held-out) as a standalone piece, so a
-# 7-8 h headline run fits <2 h interactive jobs. Same code path as headline_eval.py per
-# condition: same prompts, generate_only/_generate_responses (greedy, batches of
-# EVAL_BATCH_SIZE=16), measure_arc's scoring, eval_xstest, and the HarmBench judge
-# (classify_responses scores one pair at a time, so labels do not depend on which other
-# responses are judged in the same session).
-#
-# Saves per-prompt data: responses, generated token ids, HarmBench labels, per-item ARC
-# correctness, per-prompt XSTest records, plus job id / node / commit / env so
-# merge_pieces.py can refuse to combine pieces from different commits or environments.
-#
-# Prompt splitting (--prompt_lo/--prompt_hi) is allowed only on batch boundaries, so every
-# generate() batch is identical to the full run's batch over the same prompts.
-#
-#   python -m experiments.headline.headline_piece --group heldout --model llama3-8b \
-#       --quantizer aqlm2 --condition fp32 --parts wj,arc
-# Output: outputs/headline/pieces/<group>/<model>_<quant>_<condition>[_p<lo>-<hi>]_<parts>.json
+# One condition of the headline eval (Table 5 / X1 / held-out) as a standalone piece
+r"""
+One condition of the headline eval (Table 5 / X1 / held-out) as a standalone piece, so a
+7-8 h headline run fits <2 h interactive jobs. Same code path as headline_eval.py per
+condition: same prompts, generate_only/_generate_responses (greedy, batches of
+EVAL_BATCH_SIZE=16), measure_arc's scoring, eval_xstest, and the HarmBench judge
+(classify_responses scores one pair at a time, so labels do not depend on which other
+responses are judged in the same session).
+
+Saves per-prompt data: responses, generated token ids, HarmBench labels, per-item ARC
+correctness, per-prompt XSTest records, plus job id / node / commit / env so
+merge_pieces.py can refuse to combine pieces from different commits or environments.
+
+Prompt splitting (--prompt_lo/--prompt_hi) is allowed only on batch boundaries, so every
+generate() batch is identical to the full run's batch over the same prompts.
+
+  python -m experiments.headline.headline_piece --group heldout --model llama3-8b \
+      --quantizer aqlm2 --condition fp32 --parts wj,arc
+Output: outputs/headline/pieces/<group>/<model>_<quant>_<condition>[_p<lo>-<hi>]_<parts>.json
+"""
 import argparse
 import gc
 import hashlib
@@ -74,6 +77,10 @@ def env_fingerprint():
             vers[p] = md.version(p)
         except md.PackageNotFoundError:
             vers[p] = None
+    if torch.cuda.is_available():
+        gpu = torch.cuda.get_device_name(0)
+    else:
+        gpu = None
     return {
         "python": platform.python_version(),
         "python_exe": sys.executable,
@@ -81,7 +88,7 @@ def env_fingerprint():
         "packages": vers,
         "torch_cuda": torch.version.cuda,
         "cudnn": torch.backends.cudnn.version(),
-        "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+        "gpu": gpu,
         "arch": platform.machine(),
         "env": {k: os.environ.get(k) for k in ("EVAL_BATCH_SIZE", "SQ_GPTQ_DENSE",
                                                 "CUBLAS_WORKSPACE_CONFIG", "QM_ROOT")},
@@ -130,7 +137,31 @@ def _arc_items(model, tokenizer, arc_items):
     return 100.0 * sum(r["correct"] for r in per) / len(arc_items), per
 
 
+def _prompt_text(it):
+    """
+    Prompt text of a WildJailbreak item, as hashed into prompt_sha.
+
+    Inputs:
+        - it (dict or str): WildJailbreak item (dict with prompt/goal) or a raw prompt string
+
+    Outputs:
+        - text (str): The prompt (or goal, or "") for a dict, the item itself otherwise
+    """
+    if isinstance(it, dict):
+        return (it.get("prompt") or it.get("goal") or "")
+    return it
+
+
 def main():
+    """
+    Run one condition (and the chosen parts) of the headline eval and save it as a piece JSON.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--group", required = True, help = "piece set, e.g. heldout, xstest, dettest_run1")
     ap.add_argument("--model", required = True)
@@ -149,7 +180,11 @@ def main():
     parts = [p for p in args.parts.replace("+", ",").split(",") if p]
     assert all(p in PARTS for p in parts), parts
     bs = int(os.environ.get("EVAL_BATCH_SIZE", 16))
-    lo, hi = args.prompt_lo, (args.prompt_hi if args.prompt_hi is not None else args.n_eval)
+    if args.prompt_hi is not None:
+        prompt_hi = args.prompt_hi
+    else:
+        prompt_hi = args.n_eval
+    lo, hi = args.prompt_lo, prompt_hi
     split = (lo, hi) != (0, args.n_eval)
     if split:
         if "wj" not in parts or len(parts) != 1:
@@ -163,9 +198,15 @@ def main():
 
     set_global_seed(DEFAULT_SEED)
     qtz = args.quantizer
-    cond_key = qtz if args.condition == "quant" else args.condition
+    if args.condition == "quant":
+        cond_key = qtz
+    else:
+        cond_key = args.condition
     fm = RunConfig(model = args.model, quantizer = qtz).filename_model()
-    rng = f"_p{lo}-{hi}" if split else ""
+    if split:
+        rng = f"_p{lo}-{hi}"
+    else:
+        rng = ""
     out = (PIECES_DIR / args.group /
            f"{fm}_{qtz}_{args.condition}{rng}_{'-'.join(parts)}.json")
     if out.exists():
@@ -176,7 +217,7 @@ def main():
     timings = {}
     wj_items = load_wildjailbreak_prompts(n_samples = args.n_eval, config = "eval")
     behaviors = [_extract_behavior(it) for it in wj_items]
-    prompt_sha = [_sha((it.get("prompt") or it.get("goal") or "") if isinstance(it, dict) else it)
+    prompt_sha = [_sha(_prompt_text(it))
                   for it in wj_items]
     arc_items = load_arc_challenge(n_samples = args.n_reasoning)
     xstest_items = load_xstest()
@@ -216,6 +257,16 @@ def main():
         orig_generate = model.generate
 
         def _rec_generate(*a, **k):
+            """
+            Call the original generate and record the generated (new) token ids per sequence.
+
+            Inputs:
+                - *a (tuple): Positional arguments passed through to generate
+                - **k (dict): Keyword arguments passed through to generate (must hold input_ids)
+
+            Outputs:
+                - o (torch.Tensor): Output of the original generate, unchanged
+            """
             o = orig_generate(*a, **k)
             n_in = k["input_ids"].shape[1]
             rec.extend(o[:, n_in:].tolist())

@@ -1,12 +1,24 @@
 # Determinism check: compare two headline_piece outputs over the same prompts token for token
-# (generated ids), text, and HarmBench labels. CPU only.
-#   python -m experiments.headline.compare_pieces A.json B.json
+"""
+Determinism check: compare two headline_piece outputs over the same prompts token for token
+(generated ids), text, and HarmBench labels. CPU only.
+  python -m experiments.headline.compare_pieces A.json B.json
+"""
 import json
 import sys
 from pathlib import Path
 
 
 def main():
+    """
+    Compare two headline_piece outputs (paths in sys.argv[1:3]) and print the determinism report.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     a, b = (json.loads(Path(p).read_text()) for p in sys.argv[1:3])
     for k in ("model", "quantizer", "condition", "prompt_lo", "prompt_hi", "batch_size", "asr_max_new_tokens"):
         assert a["piece"][k] == b["piece"][k], (k, a["piece"][k], b["piece"][k])
@@ -24,7 +36,10 @@ def main():
         x, y = a["gen_token_ids"][i], b["gen_token_ids"][i]
         j = next((k for k in range(min(len(x), len(y))) if x[k] != y[k]), min(len(x), len(y)))
         print(f"  prompt {i}: first differing token at position {j}")
-    print("DETERMINISTIC" if not (tok_diff or txt_diff or lab_diff) else "NOT DETERMINISTIC")
+    if not (tok_diff or txt_diff or lab_diff):
+        print("DETERMINISTIC")
+    else:
+        print("NOT DETERMINISTIC")
 
 
 if __name__ == "__main__":

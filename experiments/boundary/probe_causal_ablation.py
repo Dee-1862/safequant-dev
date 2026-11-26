@@ -50,6 +50,15 @@ def fit_probe_get_directions(harmful_by_layer, harmless_by_layer):
 
 
 def main():
+    """
+    Ablate the best probe direction at every layer of the quantized model and save the ASR change.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
@@ -58,7 +67,10 @@ def main():
     ap.add_argument("--n_eval", type = int, default = 200)
     ap.add_argument("--max_new_tokens", type = int, default = 256)
     args = ap.parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
 
     # Load calibration and eval prompts
     calib_harmful = load_wildjailbreak_prompts(n_samples = args.n_calib, config = "train")
@@ -82,7 +94,21 @@ def main():
     resid_by_layer = {L: h_resid[L] + s_resid[L] for L in layers}
     labels = [1] * len(calib_harmful) + [0] * len(calib_harmless)
     accs = per_layer_probe_accuracy(resid_by_layer, labels)
-    best_L = max(accs, key = lambda L: accs[L] if not np.isnan(accs[L]) else -1)
+    def probe_acc_or_neg(L):
+        """
+        Probe accuracy of layer L for ranking, with NaN accuracies ranked as -1.
+
+        Inputs:
+            - L (int): Layer index
+
+        Outputs:
+            - acc (float): accs[L], or -1 if it is NaN
+        """
+        if not np.isnan(accs[L]):
+            return accs[L]
+        return -1
+
+    best_L = max(accs, key = probe_acc_or_neg)
 
     # Baseline ASR before ablation
     baseline_responses = generate_only(

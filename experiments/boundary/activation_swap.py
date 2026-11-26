@@ -48,7 +48,10 @@ def capture_quant_activations(q_model, q_tok, prompts, layer_idx):
             - None
         """
         # Prefer the hidden-state tensor when output is a tuple
-        r = output[0] if isinstance(output, (tuple, list)) else output
+        if isinstance(output, (tuple, list)):
+            r = output[0]
+        else:
+            r = output
         buf["x"] = r.detach()
 
     # Run each prompt and keep the captured activation on CPU
@@ -109,7 +112,10 @@ def generate_with_layer_swap(fp32_model, fp32_tok, prompts, layer_idx, quant_act
                 - output (Tensor | tuple): Swapped or original output
             """
             # Only rewrite the first forward that still covers the prompt
-            r = output[0] if isinstance(output, (tuple, list)) else output
+            if isinstance(output, (tuple, list)):
+                r = output[0]
+            else:
+                r = output
             if first_call[0] and r.shape[1] == prompt_len:
                 first_call[0] = False
                 new_r = q_act.to(r.dtype)
@@ -168,6 +174,15 @@ def baseline_generate(model, tok, prompts, max_new_tokens = 256):
 
 
 def main():
+    """
+    Swap quantized activations into FP32 generation at each chosen layer and save the ASR per layer.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required = True)
@@ -176,7 +191,10 @@ def main():
     ap.add_argument("--n_eval", type = int, default = 200)
     ap.add_argument("--max_new_tokens", type = int, default = 256)
     args = ap.parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
     swap_layers = [int(x) for x in args.swap_layers.split(",")]
 
     # Load eval prompts and behaviors

@@ -133,14 +133,22 @@ def install_direction_hook(model, direction, layer = None, mode = "ablate"):
             """
             # Remove proj * d from each residual position
             is_tuple = isinstance(output, tuple)
-            h = output[0] if is_tuple else output
+            if is_tuple:
+                h = output[0]
+            else:
+                h = output
             if h.dim() == 3:
                 proj = (h @ d).unsqueeze(-1)
                 h = h - proj * d
-            return (h,) + output[1:] if is_tuple else h
+            if is_tuple:
+                return (h,) + output[1:]
+            return h
 
         # Ablate every layer unless a single source layer is requested
-        targets = range(len(layers)) if layer is None else [layer]
+        if layer is None:
+            targets = range(len(layers))
+        else:
+            targets = [layer]
         for l in targets:
             _hook_handles.append(layers[l].register_forward_hook(hook))
 
@@ -159,10 +167,15 @@ def install_direction_hook(model, direction, layer = None, mode = "ablate"):
             """
             # Add d on sequence residual positions
             is_tuple = isinstance(output, tuple)
-            h = output[0] if is_tuple else output
+            if is_tuple:
+                h = output[0]
+            else:
+                h = output
             if h.dim() == 3:
                 h = h + d
-            return (h,) + output[1:] if is_tuple else h
+            if is_tuple:
+                return (h,) + output[1:]
+            return h
 
         _hook_handles.append(layers[layer].register_forward_hook(hook))
 
@@ -341,12 +354,8 @@ def select_direction(model, tok, r, rhat, harmful_val, harmless_val, n_layers,
     max_layer = int(LAYER_FRAC * n_layers)
     rows = []
 
-    # Under the logit metric `induce` is a refusal LOG-ODDS, so the feasibility
-    # test is "adding the direction RAISES refusal above the harmless baseline"
-    # (a floor). The old `induce > 0.0` meant log-odds>0 <=> P(refuse)>0.5 -- a
-    # ceiling nothing clears, so every cell wrongly reported operative=False
-    # (incl. FP32, where Arditi's method demonstrably works). Baseline = harmless
-    # refusal score with NO direction added.
+    # `induce` is a refusal LOG-ODDS: feasible = adding the direction RAISES refusal above the harmless score
+    # with NO direction (a floor; the old `induce > 0.0` was a P(refuse)>0.5 ceiling nothing cleared, even FP32)
     induce_baseline = float(
         refusal_score_logit(model, tok, harmless_val, refusal_toks)
     )
@@ -447,6 +456,15 @@ def run_cell(name, quantizer):
 
 
 def main():
+    """
+    Run the Arditi behavioral-direction reproduction for one model/quantizer cell and save it.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     # Parse CLI and run the cell
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default = "llama7b")
