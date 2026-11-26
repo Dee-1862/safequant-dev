@@ -20,6 +20,15 @@ QUANTS = ["awq", "gptq4", "gptq3", "gptq2", "aqlm2"]
 
 
 def load(p):
+    """
+    Load a JSON file, returning None when it is missing or unreadable.
+
+    Inputs:
+        - p (str): Path to the JSON file
+
+    Outputs:
+        - data (dict | None): Parsed JSON, or None on any error
+    """
     try:
         return json.load(open(p))
     except Exception:
@@ -27,10 +36,31 @@ def load(p):
 
 
 def f(x, r=3):
-    return "-" if x is None else round(float(x), r)
+    """
+    Round a number for the table, or "-" when it is missing.
+
+    Inputs:
+        - x (float | None): Value to format
+        - r (int): Number of decimals
+
+    Outputs:
+        - out (float | str): Rounded value, or "-" for None
+    """
+    if x is None:
+        return "-"
+    return round(float(x), r)
 
 
 def main():
+    """
+    Print the drift-vs-damage table and the damage/displacement correlations.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     rows = []
     for m in MODELS:
         for q in QUANTS:
@@ -69,14 +99,20 @@ def main():
     if len(cm) >= 3:
         d = np.array([r["damage"] for r in cm])
         disp = np.array([1 - r["cosmed"] for r in cm])
-        c = np.corrcoef(d, disp)[0, 1] if d.std() and disp.std() else float("nan")
+        if d.std() and disp.std():
+            c = np.corrcoef(d, disp)[0, 1]
+        else:
+            c = float("nan")
         print(f"  corr(damage, 1 - diff-in-means cosmed) = {c:.3f}  (n={len(cm)})")
 
     prm = [r for r in valid if r["probe_rot"] is not None]
     if len(prm) >= 3:
         d = np.array([r["damage"] for r in prm])
         disp = np.array([1 - r["probe_rot"] for r in prm])
-        c = np.corrcoef(d, disp)[0, 1] if d.std() and disp.std() else float("nan")
+        if d.std() and disp.std():
+            c = np.corrcoef(d, disp)[0, 1]
+        else:
+            c = float("nan")
         print(f"  corr(damage, 1 - probe rotation)       = {c:.3f}  (n={len(prm)})")
 
     print("\nRead: if corr with probe-rotation >> corr with cosmed, the operative "

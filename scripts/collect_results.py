@@ -23,11 +23,19 @@ INTERESTING = [
 
 
 def main():
-    # Optional filters: substrings a filename must contain (e.g. model tokens
-    # qwen / mistral / phi3, or an experiment name). No args = dump everything.
-    # Reviewer-run files (docs/REVIEWER_RUNS.md) are left out unless --reviewer is given;
-    # local archives (pieces, superseded) never.
+    """
+    Print the key numbers of every matching experiment JSON under outputs/, grouped by folder.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
+    # Optional filters: filename substrings (model tokens or experiment name); no args = everything
     args = sys.argv[1:]
+
+    # Reviewer-run files are left out unless --reviewer; local archives always are
     with_reviewer = "--reviewer" in args
     filters = [a for a in args if a != "--reviewer"]
     files = sorted(
@@ -37,7 +45,10 @@ def main():
         and (not filters or any(x in Path(f).name for x in filters))
     )
     if not files:
-        where = f" matching {filters}" if filters else ""
+        if filters:
+            where = f" matching {filters}"
+        else:
+            where = ""
         print(f"no result JSONs under outputs/{where} (are you at the repo root?)")
         return
     if filters:

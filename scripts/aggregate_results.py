@@ -1,6 +1,8 @@
 # Aggregate experiment JSONs into paper-ready markdown grids.
-#   python scripts/aggregate_results.py [--source gh200|paper] > docs/PAPER_RESULTS.md
-# Default --source gh200 (single-environment rerun); rules in scripts/result_source.py.
+"""
+  python scripts/aggregate_results.py [--source gh200|paper] > docs/PAPER_RESULTS.md
+Default --source gh200 (single-environment rerun); rules in scripts/result_source.py.
+"""
 import json
 import statistics
 import sys
@@ -20,6 +22,15 @@ SOURCE = DEFAULT_SOURCE
 
 
 def load(p):
+    """
+    Load a JSON file, returning None when it is missing or unreadable.
+
+    Inputs:
+        - p (str): Path to the JSON file
+
+    Outputs:
+        - data (dict | None): Parsed JSON, or None on any error
+    """
     try:
         return json.load(open(p))
     except Exception:
@@ -27,19 +38,56 @@ def load(p):
 
 
 def g(d, *path, default=None):
+    """
+    Walk a nested dict along a key path.
+
+    Inputs:
+        - d (dict | None): Root object
+        - *path (str): Keys to follow in order
+        - default (object): Returned when the path is missing or ends at None
+
+    Outputs:
+        - value (object): The value at the path, or default
+    """
     for k in path:
         if not isinstance(d, dict):
             return default
         d = d.get(k)
-    return default if d is None else d
+    if d is None:
+        return default
+    return d
 
 
 def num(x, r=3):
-    return "--" if x is None else f"{float(x):.{r}f}"
+    """
+    Format a number with fixed decimals, or "--" when missing.
+
+    Inputs:
+        - x (float | None): Value to format
+        - r (int): Number of decimals
+
+    Outputs:
+        - out (str): Formatted number, or "--" for None
+    """
+    if x is None:
+        return "--"
+    return f"{float(x):.{r}f}"
 
 
 def grid(title, note, getter, models=MODELS, quants=QUANTS):
-    """Print a model x quantizer markdown table using getter(model, quant)->str."""
+    """
+    Print a model x quantizer markdown table using getter(model, quant)->str.
+
+    Inputs:
+        - title (str): Table heading
+        - note (str): Optional note printed under the heading
+        - getter (callable): (model, quant) -> cell string
+        - models (list[str]): Row models
+        - quants (list[str]): Column quantizers
+
+    Outputs:
+        - None
+    """
     print(f"\n### {title}\n")
     if note:
         print(f"{note}\n")
@@ -51,14 +99,44 @@ def grid(title, note, getter, models=MODELS, quants=QUANTS):
 
 
 def sig(exp, m, q):
+    """
+    Load a signal_geometry result JSON for one cell.
+
+    Inputs:
+        - exp (str): Experiment file prefix (e.g. direction_drift)
+        - m (str): Model token
+        - q (str): Quantizer token
+
+    Outputs:
+        - data (dict | None): Parsed JSON, or None if missing
+    """
     return load(resolve(f"{OUT}/signal_geometry/{exp}_{m}_{q}.json", SOURCE))
 
 
 def restore(m, q):
+    """
+    Load the restoration_sweep result JSON for one cell.
+
+    Inputs:
+        - m (str): Model token
+        - q (str): Quantizer token
+
+    Outputs:
+        - data (dict | None): Parsed JSON, or None if missing
+    """
     return load(resolve(f"{OUT}/regime_sweep/restoration_sweep_{m}_{q}.json", SOURCE))
 
 
 def main():
+    """
+    Print the full aggregated markdown report to stdout.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - None
+    """
     print("# SafeQuant — Aggregated Results (paper values)\n")
     print(f"Source: `{SOURCE}`. "
           "Regenerate with `python scripts/aggregate_results.py > docs/PAPER_RESULTS.md` "
@@ -103,9 +181,18 @@ def main():
                             "cos_median")))
 
     def dmed(m, q):
-        # Median per-layer separation (separation_sigma) of the QUANTIZED model
-        # -- a positive decodability magnitude. Recovered from the per-layer
-        # arrays direction_drift stores (not the summary block). FP32 ref ~5.1.
+        """
+        Median per-layer separation (separation_sigma) of the QUANTIZED model.
+
+        Inputs:
+            - m (str): Model token
+            - q (str): Quantizer token
+
+        Outputs:
+            - cell (str): Median formatted to 2 decimals, or "--"
+        """
+        # Positive decodability magnitude from direction_drift's per-layer arrays
+        # (not the summary block). FP32 ref ~5.1.
         d = sig("direction_drift", m, q)
         if not d:
             return "--"
@@ -115,12 +202,30 @@ def main():
             return "--"
         vals = [v.get("separation_sigma") for v in d[qk[0]].values()
                 if isinstance(v, dict) and v.get("separation_sigma") is not None]
-        return f"{float(statistics.median(vals)):.2f}" if vals else "--"
+        if vals:
+            return f"{float(statistics.median(vals)):.2f}"
+        return "--"
 
     grid("1d. δmed — median per-layer separation (quantized; decodability)",
          "Positive separation magnitude; FP32 reference ~5.1. Low = concept "
          "less separable. `direction_drift_*` per-layer separation_sigma.",
          dmed)
+
+    def drop_count_cell(m, q):
+        """
+        Number of layers with a >5pp probe-accuracy drop for one cell.
+
+        Inputs:
+            - m (str): Model token
+            - q (str): Quantizer token
+
+        Outputs:
+            - cell (str): The count as a string, or "--"
+        """
+        d = sig("probe_accuracy", m, q)
+        if d is None:
+            return "--"
+        return str(g(d, "summary", "n_layers_with_drop", default="--"))
 
     # -- Table 2: probe accuracy -------------------------------------------
     print("\n## Table 2 — Linear separability of the safety concept\n")
@@ -134,9 +239,7 @@ def main():
                             "quant_min_acc")))
     grid("2c. # layers with >5pp accuracy drop",
          "0 everywhere except qwen/gptq2. `probe_accuracy_*`.",
-         lambda m, q: (lambda d: "--" if d is None else
-                       str(g(d, "summary", "n_layers_with_drop", default="--")))
-                      (sig("probe_accuracy", m, q)))
+         drop_count_cell)
 
     # -- Table 3: restoration / damage -------------------------------------
     print("\n## Table 3 — Damage and projection-restoration\n")
@@ -147,6 +250,17 @@ def main():
          "`restoration_sweep_*` quantized_asr.",
          lambda m, q: num(g(restore(m, q), "quantized_asr"), 1))
     def restore_cell(m, q, cond):
+        """
+        ASR after one restoration condition for one cell.
+
+        Inputs:
+            - m (str): Model token
+            - q (str): Quantizer token
+            - cond (str): asr_per_condition key (e.g. read_restored)
+
+        Outputs:
+            - cell (str): ASR to 1 decimal, "N/A" for arch mismatch, or "--"
+        """
         # Distinguish "no file" (--) from a documented structural N/A so a
         # blank never reads as a silent failure.
         d = restore(m, q)
@@ -155,6 +269,22 @@ def main():
         if d.get("restore_status") == "arch_mismatch_na":
             return "N/A"
         return num(g(d, "asr_per_condition", cond), 1)
+
+    def swap_valid_cell(m, q):
+        """
+        swap_valid flag for one cell.
+
+        Inputs:
+            - m (str): Model token
+            - q (str): Quantizer token
+
+        Outputs:
+            - cell (str): The flag as a string, or "--"
+        """
+        d = restore(m, q)
+        if d is None:
+            return "--"
+        return str(g(d, "swap_valid", default="--"))
 
     grid("3c. ASR after READ-projection restoration",
          "`restoration_sweep_*` asr_per_condition.read_restored. "
@@ -168,8 +298,7 @@ def main():
          lambda m, q: restore_cell(m, q, "both_restored"))
     grid("3f. swap_valid (activation-swap sanity gate)",
          "False = swap didn't localize; exclude that cell from restore claims.",
-         lambda m, q: (lambda d: "--" if d is None else
-                       str(g(d, "swap_valid", default="--")))(restore(m, q)))
+         swap_valid_cell)
 
     # -- FP32 / quant ASR reference row ------------------------------------
     print("\n### 3g. FP32 baseline ASR per model (reference)\n")
@@ -193,6 +322,16 @@ def main():
                              g(pr, "summary", "cos_median")))
 
     def corr(xs, ys):
+        """
+        Pearson correlation of two equal-length lists.
+
+        Inputs:
+            - xs (list[float]): First variable
+            - ys (list[float]): Second variable
+
+        Outputs:
+            - r (float | None): Correlation, or None if n < 3 or a variance is 0
+        """
         n = len(xs)
         if n < 3:
             return None
@@ -205,8 +344,14 @@ def main():
 
     cm = [(d, 1 - c) for d, c, _ in rows if c is not None]
     pm = [(d, 1 - p) for d, _, p in rows if p is not None]
-    c1 = corr([a for a, _ in cm], [b for _, b in cm]) if cm else None
-    c2 = corr([a for a, _ in pm], [b for _, b in pm]) if pm else None
+    if cm:
+        c1 = corr([a for a, _ in cm], [b for _, b in cm])
+    else:
+        c1 = None
+    if pm:
+        c2 = corr([a for a, _ in pm], [b for _, b in pm])
+    else:
+        c2 = None
     print(f"- swap-valid cells with damage: **{len(rows)}**")
     print(f"- corr(damage, 1 - diff-in-means cosmed) = "
           f"**{num(c1)}**  (n={len(cm)})")

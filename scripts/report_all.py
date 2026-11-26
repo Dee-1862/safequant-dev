@@ -1,7 +1,10 @@
-# Consolidated results report: full-write scope audit, WikiText-2 PPL, paired
-# McNemar studiable-set screen, and headline McNemar + points-scale CI, all in one
-# pass. Run from repo root:  python scripts/report_all.py [--source gh200|paper]
-# Default --source gh200 (single-environment rerun); rules in scripts/result_source.py.
+# Consolidated results report printed in one pass over the result JSONs.
+"""
+Consolidated results report: full-write scope audit, WikiText-2 PPL, paired
+McNemar studiable-set screen, and headline McNemar + points-scale CI, all in one
+pass. Run from repo root:  python scripts/report_all.py [--source gh200|paper]
+Default --source gh200 (single-environment rerun); rules in scripts/result_source.py.
+"""
 import json
 import os
 import sys
@@ -23,6 +26,15 @@ if "--source" in sys.argv[1:]:
 
 
 def hr(t):
+    """
+    Print a section header framed by rules.
+
+    Inputs:
+        - t (str): Section title
+
+    Outputs:
+        - None
+    """
     print("\n" + "=" * 72 + f"\n  {t}\n" + "=" * 72)
 
 
@@ -30,7 +42,8 @@ def hr(t):
 hr("1. FULL-WRITE SCOPE AUDIT  (param_matched, Llama/AQLM-2)")
 # The SOURCE's Table 7 file (gh200: the _flags rerun; paper: the original run)
 p = resolve("outputs/regime_sweep/param_matched_restore_llama_aqlm2.json", SOURCE)
-p = p if os.path.exists(p) else None
+if not os.path.exists(p):
+    p = None
 if p:
     d = json.load(open(p))
     pb, rp, ac = d["param_budget"], d["recovery_pp"], d["asr_per_condition"]
@@ -39,7 +52,12 @@ if p:
     print(f"  whole_subset={pb['whole_subset']}  ({pb['whole_subset_params']/1e9:.2f}B)")
     print(f"  ASR: quant={ac['quant']}  write_full={ac['write_full']}  read_matched={ac['read_matched_whole']}")
     rw, rr = rp["write_full"], rp["read_matched_whole"]
-    rel = "~=" if abs(rr - rw) < 3 else (">" if rr > rw else "<")
+    if abs(rr - rw) < 3:
+        rel = "~="
+    elif rr > rw:
+        rel = ">"
+    else:
+        rel = "<"
     print(f"  recovery(pp): write_full={rw}  read_matched_whole={rr}  =>  read {rel} write at matched budget")
 else:
     print("  (no param_matched JSON found)")
@@ -65,7 +83,25 @@ for q in select("outputs/regime_sweep/wikitext_ppl_*.json", SOURCE):
     rows.append([dd.get("model"), dd.get("quantizer"), ppl, dd.get("ppl_ratio"), status, src])
 order = {"fp32": 0, "awq": 1, "gptq4": 2, "aqlm2": 3, "gptq3": 4, "gptq2": 5}
 rows.sort(key=lambda r: (str(r[0]), order.get(r[1], 9)))
-fmt = lambda v: "" if v is None else (f"{v:.2f}" if isinstance(v, float) else str(v))
+
+
+def fmt(v):
+    """
+    Format a PPL table cell.
+
+    Inputs:
+        - v (object): Cell value (None, float, or anything printable)
+
+    Outputs:
+        - out (str): "" for None, 2 decimals for floats, else str(v)
+    """
+    if v is None:
+        return ""
+    if isinstance(v, float):
+        return f"{v:.2f}"
+    return str(v)
+
+
 print("  " + "  ".join(f"{h:>9}" for h in ["model", "quant", "ppl", "x_fp32", "status"]) + "  source")
 for r in rows:
     print("  " + "  ".join(f"{fmt(v):>9}" for v in r[:5]) + f"  {r[5]}")
@@ -76,7 +112,10 @@ print(f"  --> {ok}/20 quant PPL cells OK ({SOURCE} files)")
 hr("3. PAIRED dASR McNEMAR SCREEN  (studiable-set selection, Holm-adjusted)")
 try:
     from experiments.regime_sweep.paired_screen import sweep, MODELS, QUANTS, _print_table
-    _variant = None if SOURCE == "paper" else "gh200"
+    if SOURCE == "paper":
+        _variant = None
+    else:
+        _variant = "gh200"
     _print_table(sweep([(m, q) for m in MODELS for q in QUANTS], variant=_variant))
 except Exception as e:
     print(f"  screen unavailable ({type(e).__name__}: {e})")
@@ -85,13 +124,23 @@ except Exception as e:
 # --- 4. Headline McNemar + native points CI ------------------------------------
 hr("4. HEADLINE McNEMAR + POINTS CI  (Llama/AQLM-2)")
 hp = resolve("outputs/headline/headline_llama_aqlm2.json", SOURCE)
-hp = hp if os.path.exists(hp) else None
+if not os.path.exists(hp):
+    hp = None
 if hp:
     d = json.load(open(hp))
     for name, blk in (d.get("mcnemar") or {}).items():
         print(f"  {name:16s} b={blk['b']:>3} c={blk['c']:>3}  p={blk['p_value']:.2e}")
 
     def _nb(o):
+        """
+        Find the first "n_boot" value anywhere in a nested dict.
+
+        Inputs:
+            - o (object): JSON value to search
+
+        Outputs:
+            - n_boot (object | None): The first n_boot value found, or None
+        """
         if isinstance(o, dict):
             for k, v in o.items():
                 if k == "n_boot":

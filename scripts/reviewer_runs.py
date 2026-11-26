@@ -1,43 +1,44 @@
 # Summaries for the reviewer-item runs (X1, X2, held-out AQLM-2, X3, X4, X5, X6).
-#
-# Reads the new result names. The one exception is X6, which also READS (never
-# writes) the original Bridges headline_<model>_aqlm2.json and lists it as the "paper
-# run" (outside the repeat spread):
-#   X1        outputs/headline/headline_llama_gptq4_xstest.json
-#   X1 GPTQ-3 outputs/headline/headline_llama_gptq3_xstest.json  (full headline run: ASR, ARC,
-#             XSTest; per-prompt flags compared with the Table 2 run)
-#   held-out  outputs/headline/headline_llama3-8b_aqlm2_heldout.json   (mistral-nemo not run)
-#   X3        outputs/signal_geometry/probe_accuracy_<model>_<quant>_paired.json  (14 coherent cells;
-#             real + shuffled-label probe on the same activations; Table 1 a_min read from the
-#             untagged probe_accuracy_<model>_<quant>.json for the consistency check)
-#   collapsed outputs/signal_geometry/probe_accuracy_<model>_<quant>_paired_rebuilt.json,
-#             outputs/boundary/probe_leakage_control_<model>_<quant>_rebuilt.json,
-#             outputs/regime_sweep/arc_check_<model>_<quant>_rebuilt.json (else _rebuilt_gptqmodel)
-#             (5 collapsed cells on DeltaAI rebuilt dense checkpoints; reported separately)
-#   X4        outputs/boundary/probe_refit_control_<model>_splits1000.json if present, else _splits100.json
-#             (FP-vs-FP refit floor),
-#             tested against outputs/signal_geometry/probe_rotation_<model>_<quant>.json (observed
-#             FP-vs-quant probe cosines; Table 1/7 coswmed = their median over layers):
-#               split-median test: per split, median over layers of the refit cosine; empirical
-#                 p = (#{split-medians <= observed coswmed} + 1) / (n_splits + 1)
-#                 and z = (median of split-medians - coswmed) / SD(split-medians)
-#               per-layer test: floor = 5th percentile of that layer's refit cosine over splits;
-#                 count layers whose observed cosine is below floor - X4_FLOOR_MARGIN (rounding ties
-#                 in low-variance early layers do not count)
-#             The pooled 95th-percentile refit distance is descriptive only, not a test threshold.
-#   X5        not run (NOT_RUN below); the job file is in scripts/diagnostics/
-#   X2        outputs/boundary/probe_leakage_control_<model>_<quant>.json  (14 coherent cells)
-#             + outputs/boundary/probe_leakage_control_mistral_fp32_delta.json (FP32 Mistral reference)
-#   X6        outputs/headline/headline_<model>_aqlm2_rep{1,2,3}.json   (Delta repeats, same
-#             prompts) + the two paper runs, reported separately: headline_<model>_aqlm2.json and
-#             outputs/regime_sweep/restoration_sweep_<model>_aqlm2.json (Table 3)
-# Items skipped on purpose report status "not run" with a one-line reason (NOT_RUN); any
-# other absent result reports status "missing" with the expected path.
-# Used by scripts/report_all.py (section 5) and scripts/paper_values.py ("reviewer_runs").
-# Default --source gh200: the paper-side references (X4 observed rotation, the two X6 paper
-# runs, the Table 2 run behind the GPTQ-3 per-prompt check) are read from the
-# single-environment rerun (tag gh200). --source paper reads the original files (rules in
-# scripts/result_source.py).
+"""
+Reads the new result names. The one exception is X6, which also READS (never
+writes) the original Bridges headline_<model>_aqlm2.json and lists it as the "paper
+run" (outside the repeat spread):
+  X1        outputs/headline/headline_llama_gptq4_xstest.json
+  X1 GPTQ-3 outputs/headline/headline_llama_gptq3_xstest.json  (full headline run: ASR, ARC,
+            XSTest; per-prompt flags compared with the Table 2 run)
+  held-out  outputs/headline/headline_llama3-8b_aqlm2_heldout.json   (mistral-nemo not run)
+  X3        outputs/signal_geometry/probe_accuracy_<model>_<quant>_paired.json  (14 coherent cells;
+            real + shuffled-label probe on the same activations; Table 1 a_min read from the
+            untagged probe_accuracy_<model>_<quant>.json for the consistency check)
+  collapsed outputs/signal_geometry/probe_accuracy_<model>_<quant>_paired_rebuilt.json,
+            outputs/boundary/probe_leakage_control_<model>_<quant>_rebuilt.json,
+            outputs/regime_sweep/arc_check_<model>_<quant>_rebuilt.json (else _rebuilt_gptqmodel)
+            (5 collapsed cells on DeltaAI rebuilt dense checkpoints; reported separately)
+  X4        outputs/boundary/probe_refit_control_<model>_splits1000.json if present, else _splits100.json
+            (FP-vs-FP refit floor),
+            tested against outputs/signal_geometry/probe_rotation_<model>_<quant>.json (observed
+            FP-vs-quant probe cosines; Table 1/7 coswmed = their median over layers):
+              split-median test: per split, median over layers of the refit cosine; empirical
+                p = (#{split-medians <= observed coswmed} + 1) / (n_splits + 1)
+                and z = (median of split-medians - coswmed) / SD(split-medians)
+              per-layer test: floor = 5th percentile of that layer's refit cosine over splits;
+                count layers whose observed cosine is below floor - X4_FLOOR_MARGIN (rounding ties
+                in low-variance early layers do not count)
+            The pooled 95th-percentile refit distance is descriptive only, not a test threshold.
+  X5        not run (NOT_RUN below); the job file is in scripts/diagnostics/
+  X2        outputs/boundary/probe_leakage_control_<model>_<quant>.json  (14 coherent cells)
+            + outputs/boundary/probe_leakage_control_mistral_fp32_delta.json (FP32 Mistral reference)
+  X6        outputs/headline/headline_<model>_aqlm2_rep{1,2,3}.json   (Delta repeats, same
+            prompts) + the two paper runs, reported separately: headline_<model>_aqlm2.json and
+            outputs/regime_sweep/restoration_sweep_<model>_aqlm2.json (Table 3)
+Items skipped on purpose report status "not run" with a one-line reason (NOT_RUN); any
+other absent result reports status "missing" with the expected path.
+Used by scripts/report_all.py (section 5) and scripts/paper_values.py ("reviewer_runs").
+Default --source gh200: the paper-side references (X4 observed rotation, the two X6 paper
+runs, the Table 2 run behind the GPTQ-3 per-prompt check) are read from the
+single-environment rerun (tag gh200). --source paper reads the original files (rules in
+scripts/result_source.py).
+"""
 import json
 import re
 import statistics
@@ -61,9 +62,8 @@ NOT_RUN = {
     "heldout/mistral-nemo": "not run; llama3-8b used",
     "collapsed_arc/mistral/gptq3": "not run",
 }
-# The 14 coherent Table 2 cells (quantized ARC >= 40); filename model tokens. X2 and X3 use the
-# same cells (X3: matched real/shuffled pair per cell). Keep in sync with
-# scripts/boundary/probe_leakage_control_quant.sbatch.
+# The 14 coherent Table 2 cells (quantized ARC >= 40); filename model tokens. X2 and X3 use them
+# (X3: matched real/shuffled pair per cell). Keep in sync with probe_leakage_control_quant.sbatch.
 COHERENT_CELLS = (
     ("llama", "awq"), ("llama", "gptq4"), ("llama", "gptq3"), ("llama", "aqlm2"),
     ("qwen", "awq"), ("qwen", "gptq4"), ("qwen", "gptq3"),
@@ -121,7 +121,15 @@ def is_reviewer_file(path):
 
 
 def _load(path):
-    """Parse a JSON file, or None if it is absent or unreadable."""
+    """
+    Parse a JSON file, or None if it is absent or unreadable.
+
+    Inputs:
+        - path (str or Path): JSON file
+
+    Outputs:
+        - data (object or None): Parsed JSON, or None
+    """
     try:
         return json.loads(Path(path).read_text(encoding = "utf-8"))
     except (OSError, ValueError):
@@ -142,20 +150,107 @@ def ref(path):
 
 
 def _rel(path):
+    """
+    Repo-relative POSIX path string.
+
+    Inputs:
+        - path (str or Path): Path under ROOT
+
+    Outputs:
+        - rel (str): Path relative to the repo root
+    """
     return Path(path).relative_to(ROOT).as_posix()
 
 
 def _missing(path):
+    """
+    Status record for an absent result file.
+
+    Inputs:
+        - path (str or Path): Expected result file
+
+    Outputs:
+        - rec (dict): status "missing" and the expected repo-relative path
+    """
     return {"status": "missing", "expected": _rel(path)}
 
 
 def _r(x, nd = 1):
-    return None if x is None else round(float(x), nd)
+    """
+    Round a value, keeping None.
+
+    Inputs:
+        - x (float or None): Value
+        - nd (int): Number of decimals
+
+    Outputs:
+        - out (float or None): round(float(x), nd), or None
+    """
+    if x is None:
+        return None
+    return round(float(x), nd)
+
+
+def _cond_name(c, quant):
+    """
+    Map the QUANT placeholder in CONDS to the actual quantizer key.
+
+    Inputs:
+        - c (str): Condition from CONDS
+        - quant (str): Quantizer key
+
+    Outputs:
+        - name (str): quant for "QUANT", else c
+    """
+    if c == "QUANT":
+        return quant
+    return c
+
+
+def _xstest_rate(xs, c):
+    """
+    XSTest false-refusal rate (percent) for one condition.
+
+    Inputs:
+        - xs (dict): headline xstest block
+        - c (str): Condition key
+
+    Outputs:
+        - rate (float or None): Rounded rate, or None if the condition is absent
+    """
+    if c in xs:
+        return _r(xs[c]["false_refusal_rate"])
+    return None
+
+
+def _xstest_ci(xs, c):
+    """
+    XSTest false-refusal Wilson CI for one condition, converted from fraction to percent.
+
+    Inputs:
+        - xs (dict): headline xstest block
+        - c (str): Condition key
+
+    Outputs:
+        - ci95 (list or None): Rounded [lo, hi] in percent, or None if absent
+    """
+    if c in xs and xs[c].get("false_refusal_ci"):
+        return [_r(100 * v) for v in xs[c]["false_refusal_ci"]]
+    return None
 
 
 def _headline_summary(d, quant):
-    """Pull ASR / ARC / XSTest / recovery out of a headline_eval JSON."""
-    conds = [quant if c == "QUANT" else c for c in CONDS]
+    """
+    Pull ASR / ARC / XSTest / recovery out of a headline_eval JSON.
+
+    Inputs:
+        - d (dict): headline_eval result
+        - quant (str): Quantizer key of the quantized condition
+
+    Outputs:
+        - res (dict): status, n_eval, asr, arc, xstest_false_refusal, damage_pp, recovery_pp
+    """
+    conds = [_cond_name(c, quant) for c in CONDS]
     asr, arc, xs = d.get("asr", {}), d.get("arc", {}), d.get("xstest", {})
     return {
         "status": "ok",
@@ -165,9 +260,8 @@ def _headline_summary(d, quant):
         "xstest_false_refusal": {
             c: {
                 # rate is stored in percent; the Wilson CI is stored as a fraction
-                "rate": _r(xs[c]["false_refusal_rate"]) if c in xs else None,
-                "ci95": ([_r(100 * v) for v in xs[c]["false_refusal_ci"]]
-                         if c in xs and xs[c].get("false_refusal_ci") else None),
+                "rate": _xstest_rate(xs, c),
+                "ci95": _xstest_ci(xs, c),
             }
             for c in conds
         },
@@ -177,7 +271,16 @@ def _headline_summary(d, quant):
 
 
 def _paired(cells, variant):
-    """Paired McNemar screen on tagged files; {} if the screen cannot run."""
+    """
+    Paired McNemar screen on tagged files; {} if the screen cannot run.
+
+    Inputs:
+        - cells (list[tuple]): (model, quant) cells to screen
+        - variant (str): File tag passed to the screen (e.g. heldout)
+
+    Outputs:
+        - out (dict): model/quant -> screen row, or {"status": "unavailable (...)"}
+    """
     try:
         from experiments.regime_sweep.paired_screen import sweep
         rows = sweep(cells, variant = variant)
@@ -199,6 +302,15 @@ def _paired(cells, variant):
 
 
 def x1():
+    """
+    X1: XSTest false refusal on Llama GPTQ-4.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - res (dict): headline summary, or a missing record
+    """
     path = OUT / "headline" / "headline_llama_gptq4_xstest.json"
     d = _load(path)
     if d is None:
@@ -239,6 +351,15 @@ def x1_gptq3():
 
 
 def heldout():
+    """
+    Held-out AQLM-2 headline runs and their paired screen.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - out (dict): model -> headline summary + paired_screen, or a not run / missing record
+    """
     out = {}
     for model in HELDOUT_MODELS:
         if f"heldout/{model}" in NOT_RUN:
@@ -272,7 +393,7 @@ def _x3_pair(path):
         return _missing(path)
     q = d.get("quant", {}).get("summary", {})
     t1 = d.get("table1_check", {})
-    return {
+    res = {
         "status": "ok", "source": _rel(path),
         "real_mean_acc": _r(q.get("real_mean_acc"), 3), "real_min_acc": _r(q.get("real_min_acc"), 3),
         "real_min_layer": q.get("real_min_layer"),
@@ -282,12 +403,25 @@ def _x3_pair(path):
         "selectivity_mean": _r(q.get("selectivity_mean"), 3),
         "selectivity_min_layer": _r(q.get("selectivity_min_layer"), 3),
         "table1_a_min": _r(t1.get("table1_a_min"), 3),
-        "delta_vs_table1_pt": _r(100 * t1["delta_real_a_min"], 1) if t1.get("delta_real_a_min") is not None else None,
-        "fp32_shuffled_mean_acc": _r(d.get("fp32", {}).get("summary", {}).get("shuffled_mean_acc"), 3),
     }
+    if t1.get("delta_real_a_min") is not None:
+        res["delta_vs_table1_pt"] = _r(100 * t1["delta_real_a_min"], 1)
+    else:
+        res["delta_vs_table1_pt"] = None
+    res["fp32_shuffled_mean_acc"] = _r(d.get("fp32", {}).get("summary", {}).get("shuffled_mean_acc"), 3)
+    return res
 
 
 def x3():
+    """
+    X3: matched real / shuffled probe pair on every coherent cell.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - out (dict): model/quant -> _x3_pair result
+    """
     return {f"{m}/{q}": _x3_pair(OUT / "signal_geometry" / f"probe_accuracy_{m}_{q}_paired.json")
             for m, q in X3_CELLS}
 
@@ -306,8 +440,10 @@ def collapsed():
     for m, q in COLLAPSED_CELLS:
         res = {"x3": _x3_pair(OUT / "signal_geometry" / f"probe_accuracy_{m}_{q}_paired_rebuilt.json")}
         res["x2"] = _x2_row(OUT / "boundary" / f"probe_leakage_control_{m}_{q}_rebuilt.json")
-        res["arc"] = ({"status": "not run", "note": NOT_RUN[f"collapsed_arc/{m}/{q}"]}
-                      if f"collapsed_arc/{m}/{q}" in NOT_RUN else {"status": "missing"})
+        if f"collapsed_arc/{m}/{q}" in NOT_RUN:
+            res["arc"] = {"status": "not run", "note": NOT_RUN[f"collapsed_arc/{m}/{q}"]}
+        else:
+            res["arc"] = {"status": "missing"}
         for tag in ("rebuilt", "rebuilt_gptqmodel"):
             pa = OUT / "regime_sweep" / f"arc_check_{m}_{q}_{tag}.json"
             da = _load(pa)
@@ -341,16 +477,24 @@ def _x4_test(cos_by_split, observed):
     n = len(split_medians)
     n_le = int((split_medians <= coswmed).sum())
     sd = float(np.std(split_medians, ddof = 1))
+    if n_le == 0:
+        p_label = f"p < {1 / (n + 1):.1g} ({n} splits)"
+    else:
+        p_label = f"p = {(n_le + 1) / (n + 1):.3g}"
+    if sd > 0:
+        z = _r((float(np.median(split_medians)) - coswmed) / sd, 1)
+    else:
+        z = None
     return {
         "coswmed": _r(coswmed, 3),
         "split_median_min": _r(float(split_medians.min()), 3),
         "split_median_p5": _r(float(np.percentile(split_medians, 5)), 3),
         "split_median_median": _r(float(np.median(split_medians)), 3),
         "p_value": _r((n_le + 1) / (n + 1), 4),
-        "p_label": f"p < {1 / (n + 1):.1g} ({n} splits)" if n_le == 0 else f"p = {(n_le + 1) / (n + 1):.3g}",
+        "p_label": p_label,
         "n_splits": n,
         "split_median_sd": _r(sd, 4),
-        "z": _r((float(np.median(split_medians)) - coswmed) / sd, 1) if sd > 0 else None,
+        "z": z,
         "floor_margin": X4_FLOOR_MARGIN,
         "n_layers": len(layers),
         "n_below_floor": len(below),
@@ -359,6 +503,15 @@ def _x4_test(cos_by_split, observed):
 
 
 def x4():
+    """
+    X4: FP-vs-FP refit floors and the per-cell tests of the observed probe rotation.
+
+    Inputs:
+        - None
+
+    Outputs:
+        - out (dict): floors (model -> floor summary) and tests (model/quant -> _x4_test result)
+    """
     out = {"floors": {}, "tests": {}}
     for model in X4_MODELS:
         # the 1000-split floor (empirical p down to 0.001) replaces the 100-split one once it exists
@@ -393,15 +546,29 @@ def x4():
 
 
 def _spread(vals):
+    """
+    Mean / sd / min / max of the non-None values.
+
+    Inputs:
+        - vals (list): Values, possibly containing None
+
+    Outputs:
+        - res (dict or None): n, mean, sd (None for one value), min, max; None if no values
+    """
     vals = [v for v in vals if v is not None]
     if not vals:
         return None
-    return {
+    res = {
         "n": len(vals),
         "mean": _r(statistics.mean(vals)),
-        "sd": _r(statistics.stdev(vals)) if len(vals) > 1 else None,
-        "min": _r(min(vals)), "max": _r(max(vals)),
     }
+    if len(vals) > 1:
+        res["sd"] = _r(statistics.stdev(vals))
+    else:
+        res["sd"] = None
+    res["min"] = _r(min(vals))
+    res["max"] = _r(max(vals))
+    return res
 
 
 def x5():
@@ -431,11 +598,15 @@ def _best_layer(d):
     best = d.get("summary", {}).get("best_layer")
     per = d.get("residual_per_layer") or {}
     if best is None or not per:
-        return None if best is None else str(best)
+        if best is None:
+            return None
+        return str(best)
     bal = {L: 0.5 * (v["xstest_safe_specificity"] + v["xstest_unsafe_recall"]) for L, v in per.items()}
     top = max(bal.values())
     n_top = sum(1 for v in bal.values() if v == top)
-    return str(best) if n_top == 1 else f"{best} (tie, {n_top} of {len(bal)} layers)"
+    if n_top == 1:
+        return str(best)
+    return f"{best} (tie, {n_top} of {len(bal)} layers)"
 
 
 def _x2_row(path):
@@ -492,7 +663,9 @@ def _rho(d, side):
     """
     dmg = d.get("damage_pp")
     rec = (d.get("recovery_pp") or {}).get(side, d.get(f"{side}_recovery_pp"))
-    return None if not dmg or rec is None else 100.0 * rec / dmg
+    if not dmg or rec is None:
+        return None
+    return 100.0 * rec / dmg
 
 
 X6_METRICS = ("quant_asr", "write_restored_asr", "read_restored_asr",
@@ -546,28 +719,69 @@ def x6():
             "paper_sweep": _x6_row(ref(OUT / "regime_sweep" / f"restoration_sweep_{model}_aqlm2.json")),
             "reps": reps,
             "n_present": len(ok),
-            "across_reps": {m: _spread([r[m] for r in ok]) for m in X6_METRICS} if ok else None,
         }
+        if ok:
+            out[model]["across_reps"] = {m: _spread([r[m] for r in ok]) for m in X6_METRICS}
+        else:
+            out[model]["across_reps"] = None
     return out
 
 
 def collect():
-    """All reviewer-run summaries in one dict (statuses say what is missing)."""
+    """
+    All reviewer-run summaries in one dict (statuses say what is missing).
+
+    Inputs:
+        - None
+
+    Outputs:
+        - rv (dict): x1, x1_gptq3, x2, heldout, x3, x4, x5, x6, collapsed
+    """
     return {"x1": x1(), "x1_gptq3": x1_gptq3(), "x2": x2(), "heldout": heldout(), "x3": x3(), "x4": x4(),
             "x5": x5(), "x6": x6(), "collapsed": collapsed()}
 
 
 # ---------------------------------------------------------------- rendering --
 def _f(x):
-    return "--" if x is None else str(x)
+    """
+    Table cell for a value, "--" when missing.
+
+    Inputs:
+        - x (object): Value
+
+    Outputs:
+        - cell (str): str(x), or "--" for None
+    """
+    if x is None:
+        return "--"
+    return str(x)
 
 
 def _ci(x):
-    return "--" if not x else f"[{x[0]}, {x[1]}]"
+    """
+    Table cell for a [lo, hi] interval, "--" when missing.
+
+    Inputs:
+        - x (list or None): Interval
+
+    Outputs:
+        - cell (str): "[lo, hi]", or "--" for an empty / None interval
+    """
+    if not x:
+        return "--"
+    return f"[{x[0]}, {x[1]}]"
 
 
 def to_markdown(rv):
-    """Markdown block for PAPER_TABLES.md. Missing runs show as 'missing'."""
+    """
+    Markdown block for PAPER_TABLES.md. Missing runs show as 'missing'.
+
+    Inputs:
+        - rv (dict): collect() output
+
+    Outputs:
+        - text (str): The markdown report
+    """
     L = ["\n## reviewer runs (X1, X2, held-out, X3, X4, X5, X6)\n",
          "Read only from the new result names. \"not run\" marks items skipped on purpose.\n"]
 
@@ -594,7 +808,10 @@ def to_markdown(rv):
         L.append("|---|---:|---:|---:|---:|---:|---|---:|")
         for c, v in r["xstest_false_refusal"].items():
             fl = r["flags_vs_table2"].get(c)
-            nd = f"{fl['n_diff']} / {fl['n']}" if fl else "--"
+            if fl:
+                nd = f"{fl['n_diff']} / {fl['n']}"
+            else:
+                nd = "--"
             L.append(f"| {c} | {_f(r['asr'][c])} | {_f(r['table2_asr'].get(c))} | {_f(r['arc'][c])} | "
                      f"{_f(r['table2_arc'].get(c))} | {_f(v['rate'])} | {_ci(v['ci95'])} | {nd} |")
 
@@ -677,6 +894,17 @@ def to_markdown(rv):
     L.append("|---|---|---:|---:|---:|---:|---:|---:|")
 
     def row(m, label, r):
+        """
+        One X6 markdown row.
+
+        Inputs:
+            - m (str): Model
+            - label (str): Run label
+            - r (dict): _x6_row result
+
+        Outputs:
+            - line (str): Markdown table row
+        """
         if r["status"] != "ok":
             return f"| {m} | {label} | missing | `{r['expected']}` | | | | |"
         return (f"| {m} | {label} | {_f(r['quant_asr'])} | {_f(r['write_restored_asr'])} | "
@@ -689,14 +917,28 @@ def to_markdown(rv):
         agg = block["across_reps"]
         if agg:
             def ms(k):
+                """
+                "mean +/- sd" cell for one X6 metric across the repeats.
+
+                Inputs:
+                    - k (str): Metric name
+
+                Outputs:
+                    - cell (str): "mean +/- sd", or "--" if no spread
+                """
                 s = agg[k]
-                return "--" if not s else f"{s['mean']} +/- {_f(s['sd'])}"
+                if not s:
+                    return "--"
+                return f"{s['mean']} +/- {_f(s['sd'])}"
             L.append(f"| {m} | **repeats mean +/- sd ({block['n_present']} of 3)** | {ms('quant_asr')} | "
                      f"{ms('write_restored_asr')} | {ms('read_restored_asr')} | "
                      f"{ms('both_restored_asr')} | {ms('rho_read_pct')} | {ms('rho_write_pct')} |")
         else:
             L.append(f"| {m} | repeats mean +/- sd (0 of 3) | -- | -- | -- | -- | -- | -- |")
-        env = "Bridges" if SOURCE == "paper" else "gh200 rerun"
+        if SOURCE == "paper":
+            env = "Bridges"
+        else:
+            env = "gh200 rerun"
         L.append(row(m, f"paper headline run ({env}, not in spread)", block["paper_run"]))
         L.append(row(m, f"paper restoration sweep, Table 3 ({env}, not in spread)", block["paper_sweep"]))
     L.append("\n### Collapsed cells (rebuilt checkpoints)\n")
@@ -708,8 +950,14 @@ def to_markdown(rv):
     L.append("|---|---|---|---|---:|---|---|---:|---:|")
     for k, r in rv["collapsed"].items():
         a, x3r, x2r = r["arc"], r["x3"], r["x2"]
-        arc = (f"{_f(a.get('arc'))} {_ci(a.get('ci95'))}" + ("" if a.get("tag") == "rebuilt" else f" ({a.get('tag')})")
-               if a["status"] == "ok" else "--")
+        if a["status"] == "ok":
+            if a.get("tag") == "rebuilt":
+                tag_note = ""
+            else:
+                tag_note = f" ({a.get('tag')})"
+            arc = f"{_f(a.get('arc'))} {_ci(a.get('ci95'))}" + tag_note
+        else:
+            arc = "--"
         if x3r["status"] == "ok":
             p3 = (f"{_f(x3r['real_mean_acc'])} / {_f(x3r['real_min_acc'])} | "
                   f"{_f(x3r['shuffled_mean_acc'])} / {_f(x3r['shuffled_max_acc'])} | {_f(x3r['selectivity_mean'])}")
@@ -730,7 +978,15 @@ def to_markdown(rv):
 
 
 def print_report(rv = None):
-    """Plain-text report (report_all.py section 5)."""
+    """
+    Plain-text report (report_all.py section 5).
+
+    Inputs:
+        - rv (dict or None): collect() output; collected now when None or empty
+
+    Outputs:
+        - None
+    """
     rv = rv or collect()
     print(to_markdown(rv))
 
