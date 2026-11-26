@@ -48,7 +48,7 @@ bash scripts/quantize_gptq_all.sh
 `quantize_gptq_all.sh` submits `scripts/quantize_gptq.sbatch <model> <bits> 128`
 through `scripts/submit.sh` with `CONDA_ENV=$AGENV`. That sbatch runs
 `quantize_gptq.py --n_calib 128 --seed 42`. `DEPENDENCY=afterok:<id>` chains the jobs
-after another job (used by `scripts/delta_queue.sh`).
+after another job (used by `scripts/queue.sh`).
 
 ## Loading in the eval env (`sq_clean`)
 
@@ -77,7 +77,7 @@ optimum 2.2.0, gptqmodel 7.1.0.
 pin the whole evaluation stack is recorded on; the Bridges env presumably got 7.1.0 in
 without its dependency check. 5.7.0 is the newest release whose requirements accept
 transformers 4.57.* (`transformers>=4.57.1`; 5.8.0 already needs `>=5.2`), so
-`scripts/delta_make_envs.sh` installs it with its dependencies under a constraints file
+`scripts/make_envs.sh` installs it with its dependencies under a constraints file
 built from `requirements.txt` (nothing pinned can move; a conflict fails the install).
 gptqmodel here only *loads* already-quantized GPTQ checkpoints through optimum with the
 pure-PyTorch backend, so the version should not change results; the reviewer runs record
@@ -103,7 +103,7 @@ Kernels: autoawq's CUDA kernels (`autoawq-kernels`, module `awq_ext`) publish x8
 Windows wheels only. On aarch64 (DeltaAI GH200) `WQLinear_GEMM` uses autoawq's Triton path
 instead (Triton dequantize + fp16 matmul for >= 1024 tokens per batch, Triton GEMM below
 that). Bridges used `awq_ext`, so AWQ numerics can differ slightly; the reviewer runs check
-each AWQ cell's WikiText-2 PPL against the paper (`scripts/delta_queue.sh --awq-ppl`,
+each AWQ cell's WikiText-2 PPL against the paper (`scripts/queue.sh --awq-ppl`,
 tag `delta`), warning above 2%.
 
 ## GPTQ on Delta / DeltaAI: dense weights dequantized by auto-gptq

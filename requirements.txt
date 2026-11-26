@@ -1,5 +1,5 @@
 # sq_clean (evaluation) environment: everything core/, experiments/ and config.py import.
-# Create it with scripts/delta_make_envs.sh, which installs this file under a constraints
+# Create it with scripts/make_envs.sh, which installs this file under a constraints
 # file plus the GPTQ/AWQ backends listed at the bottom.
 #
 # [rec]   = version recorded for the Bridges-2 sq_clean env (docs/LRQAT_REPAIR.md,
@@ -35,7 +35,7 @@ torchao==0.15.*              # gptqmodel 5.7 dependency (>=0.14.1). 0.15 is the 
 # --- tests -----------------------------------------------------------------------------
 pytest==8.*                  # [guess] tests/test_anchors.py
 
-# --- installed separately by scripts/delta_make_envs.sh (not via -r) -----------------------
+# --- installed separately by scripts/make_envs.sh (not via -r) -----------------------
 # gptqmodel==5.7.0           GPTQ backend behind optimum (Bridges recorded 7.1.0, but 6.0+
 #                            requires transformers>=5; 5.7.0 is the newest release that
 #                            accepts 4.57.*); BUILD_CUDA_EXT=0 (torch backend is
@@ -46,4 +46,4 @@ pytest==8.*                  # [guess] tests/test_anchors.py
 # checkout (set AQLM_REPO in .env).
 #
 # sq_autogptq (GPTQ generation only, scripts/quantize_gptq.py) is a separate env:
-#   auto-gptq==0.7.1  transformers==4.44.2  torch==2.2.2  numpy<2   (see delta_make_envs.sh)
+#   auto-gptq==0.7.1  transformers==4.44.2  torch==2.2.2  numpy<2   (see make_envs.sh)

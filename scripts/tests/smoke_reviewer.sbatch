@@ -7,7 +7,7 @@
 #SBATCH --error=scripts/logs/smoke_%j.err
 source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 
-# Smoke version of each reviewer job, used by `scripts/delta_queue.sh --smoke`.
+# Smoke version of each reviewer job, used by `scripts/queue.sh --smoke`.
 #   bash scripts/submit.sh scripts/tests/smoke_reviewer.sbatch -- <step>
 # step: x3 | x4 | x2 | heldout | x1 | loc_perproj | loc_depth | loc_pm | rep | x5
 #
@@ -48,7 +48,7 @@ case "${STEP}" in
     CKPT="${QM_ROOT}/gptq/llama7b-gptq4bit-g128"
     if [[ ! -f "${CKPT}/config.json" ]]; then
       echo "SKIP x1 smoke: GPTQ-4 checkpoint not built yet (${CKPT})." >&2
-      echo "  Build it first: bash scripts/delta_queue.sh --gptq-only" >&2
+      echo "  Build it first: bash scripts/queue.sh --gptq-only" >&2
       exit 1
     fi
     # Same idempotent AutoGPTQ -> transformers patch the real X1 job runs

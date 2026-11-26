@@ -20,7 +20,7 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 #
 # Submit:  bash scripts/submit.sh scripts/headline/headline_repeats_aqlm2.sbatch
 # Outputs: outputs/headline/headline_<model>_aqlm2_rep{1,2,3}.json  (new names)
-# ~7-8 h per run (same as headline_eval_*.sbatch); 6 runs. scripts/delta_queue.sh
+# ~7-8 h per run (same as headline_eval_*.sbatch); 6 runs. scripts/queue.sh
 # submits one job per cell x rep; by hand: CELLS=phi3 REPS=rep3.
 
 CELLS="${CELLS:-llama7b phi3}"

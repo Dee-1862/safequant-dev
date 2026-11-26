@@ -61,7 +61,7 @@ Reviewer analyses (GH200 120GB, aarch64), recorded in every merged result's `pie
 | triton | 3.5.1 |
 
 GPTQ dense copies were written in a separate env with auto-gptq 0.7.1
-(`scripts/delta_make_envs.sh`); gptqmodel 5.7.0 is the GPTQ loader in the main env.
+(`scripts/make_envs.sh`); gptqmodel 5.7.0 is the GPTQ loader in the main env.
 
 ## Local workstation
 
@@ -132,7 +132,7 @@ SLURM_CPU_PARTITION=cpu          # optional: setup job (downloads) runs here
 SLURM_CPU_ACCOUNT=<from `accounts`; CPU accounts usually end in -delta-cpu>  # required with SLURM_CPU_PARTITION
 HF_HOME=/path/on/project/fs/hf_cache      # large filesystem, not $HOME
 QM_ROOT=/path/on/project/fs/quantized_models
-CONDA_ENV=/path/to/conda_envs/sq_clean           # created by scripts/delta_make_envs.sh
+CONDA_ENV=/path/to/conda_envs/sq_clean           # created by scripts/make_envs.sh
 AGENV=/path/to/conda_envs/sq_autogptq            # GPTQ generation env (same script)
 CONDA_SH=                        # empty: conda comes from `module load`
 MODULES=                         # space-separated, e.g. an anaconda module

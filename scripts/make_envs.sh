@@ -1,9 +1,9 @@
 #!/bin/bash
 # Create the two conda envs on Delta's project filesystem (run once, on a login node).
 #
-#   bash scripts/delta_make_envs.sh            # both envs
-#   bash scripts/delta_make_envs.sh clean      # sq_clean only
-#   bash scripts/delta_make_envs.sh autogptq   # sq_autogptq only
+#   bash scripts/make_envs.sh            # both envs
+#   bash scripts/make_envs.sh clean      # sq_clean only
+#   bash scripts/make_envs.sh autogptq   # sq_autogptq only
 #
 # Paths come from .env (prefix envs, so they live on the project/work filesystem):
 #   CONDA_ENV  -> sq_clean     evaluation stack (everything except GPTQ generation)
@@ -29,10 +29,10 @@
 #
 # CUDA: the version check runs on the login node, where torch.cuda.is_available() is
 # False, so it cannot prove the GPU stack works. The smoke test
-# (bash scripts/delta_queue.sh --smoke) is the real check. If smoke fails with a
+# (bash scripts/queue.sh --smoke) is the real check. If smoke fails with a
 # "driver too old" / CUDA driver error, reinstall torch for sq_clean from an older-CUDA
 # wheel index:
-#   TORCH_INDEX=https://download.pytorch.org/whl/cu126 bash scripts/delta_make_envs.sh clean
+#   TORCH_INDEX=https://download.pytorch.org/whl/cu126 bash scripts/make_envs.sh clean
 # TORCH_INDEX     wheel index for torch in sq_clean (default: PyPI, whose x86 2.9 wheels are
 #                 CUDA 12.8; on aarch64 the default is the cu128 index, because PyPI's
 #                 aarch64 torch is CPU-only). Setting it force-reinstalls torch from that index.
@@ -207,9 +207,9 @@ cuda_note() {  # driver info if visible; CUDA itself is only proven by the smoke
     echo "  nvidia-smi not available here (normal on a login node)."
   fi
   echo "  NOTE: CUDA is NOT verified by this script (login nodes have no GPU). The smoke test"
-  echo "        (bash scripts/delta_queue.sh --smoke) is the real check. If it fails with a"
+  echo "        (bash scripts/queue.sh --smoke) is the real check. If it fails with a"
   echo "        driver error, rerun:  TORCH_INDEX=https://download.pytorch.org/whl/cu126 \\"
-  echo "                              bash scripts/delta_make_envs.sh clean"
+  echo "                              bash scripts/make_envs.sh clean"
   echo "        (cu124/cu121 indexes have no torch 2.9; they also need TORCH_VERSION=2.6.*)"
 }
 

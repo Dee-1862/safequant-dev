@@ -123,13 +123,13 @@ Do these in order, from the repo root on a Delta login node, after filling in `.
 1. **Make the conda envs** (once). Creates `sq_clean` at `$CONDA_ENV` and `sq_autogptq` at
    `$AGENV` on the project filesystem, checks versions, saves `pip freeze` to `scripts/logs/`:
    ```bash
-   bash scripts/delta_make_envs.sh
+   bash scripts/make_envs.sh
    ```
 2. **Setup: download everything** (once; about 200 GB). Log in to Hugging Face first
    (gated Llama/Mistral). Submits `scripts/tests/delta_setup.sbatch` on its own:
    ```bash
    huggingface-cli login
-   bash scripts/delta_queue.sh --dry-run          # check the whole plan; submits nothing
+   bash scripts/queue.sh --dry-run          # check the whole plan; submits nothing
    # GPU partition/account from .env:
    bash scripts/submit.sh scripts/tests/delta_setup.sbatch
    # or on the CPU partition (needs both CPU variables in .env; load .env into the shell first):
@@ -141,7 +141,7 @@ Do these in order, from the repo root on a Delta login node, after filling in `.
 3. **Build the GPTQ-4 checkpoint** (llama7b, sq_autogptq env; needed by X1 and its smoke
    test). Submits only the build; does nothing if the checkpoint already exists:
    ```bash
-   bash scripts/delta_queue.sh --gptq-only
+   bash scripts/queue.sh --gptq-only
    ```
    Wait for it to finish before step 4.
 
@@ -154,23 +154,23 @@ Do these in order, from the repo root on a Delta login node, after filling in `.
    `--awq-ppl` adds a WikiText-2 PPL check per AWQ cell (public checkpoints, tag `delta`,
    paper 7.55 / 7.85 / 6.07 / 6.77) and makes X2's AWQ cells wait for it: on aarch64
    autoawq runs its Triton kernels instead of Bridges' `awq_ext`.
-   On aarch64, `delta_make_envs.sh autogptq` builds auto-gptq 0.7.1 from source on
+   On aarch64, `make_envs.sh autogptq` builds auto-gptq 0.7.1 from source on
    torch 2.7.1+cu128; every checkpoint records its backend and versions in
    `sq_build_info.json`.
 4. **Smoke test** (about 1 h): every reviewer job at `--n_eval 8 --n_reasoning 8`, first
    cell/seed only, outputs suffixed `_smoke`. Check each `scripts/logs/smoke_*` log. This
-   is also the real CUDA check: `delta_make_envs.sh` runs on a login node with no GPU.
+   is also the real CUDA check: `make_envs.sh` runs on a login node with no GPU.
    If a job fails with a CUDA driver error, reinstall torch for sq_clean with
-   `TORCH_INDEX=https://download.pytorch.org/whl/cu126 bash scripts/delta_make_envs.sh clean`
+   `TORCH_INDEX=https://download.pytorch.org/whl/cu126 bash scripts/make_envs.sh clean`
    (see the script header) and rerun the smoke test with a new `SMOKE_TAG`.
    ```bash
-   bash scripts/delta_queue.sh --smoke
+   bash scripts/queue.sh --smoke
    ```
 5. **Full queue**, skipping the setup and build that already ran. Jobs are submitted in
    priority order (X3, X4, X2, held-out, X1, Task 3, Task 4, X5) with Slurm dependencies;
    the script prints every job id and log path:
    ```bash
-   bash scripts/delta_queue.sh --skip-setup --skip-gptq
+   bash scripts/queue.sh --skip-setup --skip-gptq
    ```
 
 The reviewer runs use the Delta environment built in step 1, not the Bridges-2 environment

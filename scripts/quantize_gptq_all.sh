@@ -8,7 +8,7 @@
 # Override any axis via env vars, e.g. redo just one model / bit-width:
 #   MODELS="qwen7b" BITS="4" bash scripts/quantize_gptq_all.sh
 #   MODELS="mistral7b-v02 phi3" bash scripts/quantize_gptq_all.sh
-# Optional Slurm dependency for every submitted job (used by scripts/delta_queue.sh):
+# Optional Slurm dependency for every submitted job (used by scripts/queue.sh):
 #   DEPENDENCY=afterok:123456 MODELS=llama7b BITS=4 bash scripts/quantize_gptq_all.sh
 # The last line printed is "JOBIDS: <id> ..." for scripts that chain on these jobs.
 

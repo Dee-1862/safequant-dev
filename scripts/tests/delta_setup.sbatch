@@ -14,7 +14,7 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 # Submit on the cheap CPU partition when .env names one:
 #   SLURM_ACCOUNT="$SLURM_CPU_ACCOUNT" SLURM_PARTITION="$SLURM_CPU_PARTITION" \
 #     SQ_GPUS_PER_NODE=0 bash scripts/submit.sh scripts/tests/delta_setup.sbatch
-# (scripts/delta_queue.sh does this automatically and refuses if SLURM_CPU_PARTITION
+# (scripts/queue.sh does this automatically and refuses if SLURM_CPU_PARTITION
 # is set without SLURM_CPU_ACCOUNT; with neither it uses the GPU partition/account.)
 #
 # Steps: (0) HF login check  (1) fetch_checkpoints.sh -> QM_ROOT

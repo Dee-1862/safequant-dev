@@ -7,7 +7,7 @@ The copy then reads as one cluster with two node types; it never names or counts
     Bridges-2 / Bridges           -> the H100 nodes   (H100-node before a noun)
 
 "Delta" meaning a difference (Delta correction, Delta ASR, Delta vs, Delta-method) is kept,
-as are lower-case identifiers such as delta_queue.sh or the "delta" result tag
+as are lower-case identifiers such as delta_prefetch.py or the "delta" result tag
 (_BRIDGES_* shell variables become _H100_*). JSON and
 binary files are skipped (scripts/anon_scrub_json.py handles outputs/).
 

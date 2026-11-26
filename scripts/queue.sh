@@ -1,21 +1,21 @@
 #!/bin/bash
 # Submit the whole reviewer-run queue on Delta with Slurm dependencies.
 #
-#   bash scripts/delta_queue.sh                # full runs
-#   bash scripts/delta_queue.sh --smoke        # tiny dry run of every job (~1 h)
-#   bash scripts/delta_queue.sh --dry-run      # print the sbatch commands, submit nothing
-#   bash scripts/delta_queue.sh --gptq-only    # submit only the GPTQ-4 build (llama7b)
-#   bash scripts/delta_queue.sh --gptq-all     # full queue, rebuilding every GPTQ cell
-#   bash scripts/delta_queue.sh --gptq-only --gptq-all   # only the GPTQ build + PPL jobs
-#   bash scripts/delta_queue.sh --awq-ppl      # full queue + AWQ PPL checks gating X2's AWQ cells
-#   bash scripts/delta_queue.sh --wave1        # X3, X4, X2 non-GPTQ cells, held-out, Tables 5-7
-#   bash scripts/delta_queue.sh --limits       # print expected runtime vs time limit per job
+#   bash scripts/queue.sh                # full runs
+#   bash scripts/queue.sh --smoke        # tiny dry run of every job (~1 h)
+#   bash scripts/queue.sh --dry-run      # print the sbatch commands, submit nothing
+#   bash scripts/queue.sh --gptq-only    # submit only the GPTQ-4 build (llama7b)
+#   bash scripts/queue.sh --gptq-all     # full queue, rebuilding every GPTQ cell
+#   bash scripts/queue.sh --gptq-only --gptq-all   # only the GPTQ build + PPL jobs
+#   bash scripts/queue.sh --awq-ppl      # full queue + AWQ PPL checks gating X2's AWQ cells
+#   bash scripts/queue.sh --wave1        # X3, X4, X2 non-GPTQ cells, held-out, Tables 5-7
+#   bash scripts/queue.sh --limits       # print expected runtime vs time limit per job
 #   options: --drop-x5  (full queue without X5)
 #   options: --skip-setup  (checkpoints already downloaded)
 #            --skip-gptq   (GPTQ-4 checkpoint already built; auto-detected too)
 #
 # Run order on Delta (README): envs -> setup -> --gptq-only -> --smoke ->
-#   bash scripts/delta_queue.sh --skip-setup --skip-gptq
+#   bash scripts/queue.sh --skip-setup --skip-gptq
 #
 # Graph (full):   delta_setup ──┬─> X3, X4, X2, held-out, Task 3 (x3 jobs), Task 4, X5
 #                               └─> GPTQ-4 build ──> X1
@@ -199,7 +199,7 @@ if [[ $GPTQ_ONLY -eq 1 && $GPTQ_ALL -eq 0 ]]; then
   echo ""
   echo "job id     job                                log"
   printf '%-10s %-34s %s\n' "$GID" "GPTQ-4 build llama7b" "scripts/logs/quantize_gptq_${GID}.out"
-  echo "output -> ${GPTQ_CKPT}   (then: bash scripts/delta_queue.sh --smoke)"
+  echo "output -> ${GPTQ_CKPT}   (then: bash scripts/queue.sh --smoke)"
   exit 0
 fi
 

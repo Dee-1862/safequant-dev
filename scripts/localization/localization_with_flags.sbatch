@@ -18,7 +18,7 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 #   param_matched   --seeds 5             (param_matched_restore.sbatch used 3)
 #
 # Submit everything:  bash scripts/submit.sh scripts/localization/localization_with_flags.sbatch
-# Or split by step (what scripts/delta_queue.sh does, so the steps run in parallel):
+# Or split by step (what scripts/queue.sh does, so the steps run in parallel):
 #   bash scripts/submit.sh scripts/localization/localization_with_flags.sbatch --export=ALL,STEPS=perproj
 # Outputs (new names; any that exist are refused and the loop moves on):
 #   outputs/localization/per_projection_<m>_aqlm2_L11-22_flags.json
