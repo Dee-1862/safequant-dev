@@ -13,12 +13,12 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 # up to GH200_SLOTS per GPU (default 3); they must fit 2.5 x estimate in the time left.
 # Heavier tasks only start on an empty GPU and run alone; while one that fits is waiting for
 # a GPU to empty, no lower-priority light task is started (priority order is kept).
-# Submitted by scripts/gh200_rerun_queue.sh (one job at a time on the interactive partition,
-# e.g. --gpus-per-node=4 --cpus-per-task=64 --time=1:55:00).
+# Submit one job at a time, e.g. on an interactive partition with
+# --gpus-per-node=4 --cpus-per-task=64 --time=1:55:00.
 # A task is started at most once: it is claimed with an atomic mkdir in $GH200_CLAIMS/<key>
 # and is never started again automatically (status: running | done | failed rc=N | killed).
-# A task whose output already exists is skipped. To rerun a crashed task, release it with
-# `bash scripts/gh200_rerun_queue.sh --release <key> "<reason>"` (logged in RERUN_LOG.md).
+# A task whose output already exists is skipped. To rerun a crashed task, remove or rename
+# its claim folder $GH200_CLAIMS/<key> (default scripts/logs/gh200/claims/<key>).
 set -uo pipefail   # not -e: one failed task must not stop the others
 export SQ_GPTQ_DENSE=1                       # GPTQ cells load the dense dequantized copies
 source scripts/gh200_rerun_tasks.sh

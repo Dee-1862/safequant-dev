@@ -1,6 +1,6 @@
 # Slurm launchers
 
-Claim-aligned sbatch jobs for SafeQuant. Paths are resolved from `scripts/_env.sh` using environment variables (no usernames in the repo).
+Claim-aligned sbatch jobs for Q-SafeDiag. Paths are resolved from `scripts/_env.sh` using environment variables (no usernames in the repo).
 
 | Resource | Typical setup |
 |----------|----------------|

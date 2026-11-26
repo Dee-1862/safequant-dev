@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared environment for SafeQuant sbatch jobs. Loads .env from repo root.
+# Shared environment for Q-SafeDiag sbatch jobs. Loads .env from repo root.
 #   source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"   (sbatch; run from repo root)
 #
 # Cluster-specific bits come from .env (see .env.example):
@@ -79,7 +79,7 @@ fi
 
 cd "${REPO_ROOT}"
 
-echo "=== SafeQuant | job=${SLURM_JOB_ID:-local} | $(date) ==="
+echo "=== Q-SafeDiag | job=${SLURM_JOB_ID:-local} | $(date) ==="
 echo "  REPO_ROOT=${REPO_ROOT}"
 echo "  HF_HOME=${HF_HOME}"
 echo "  QM_ROOT=${QM_ROOT}"

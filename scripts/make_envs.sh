@@ -14,8 +14,8 @@
 #
 # Pins:
 #   sq_clean     torch 2.9, transformers 4.57, bitsandbytes 0.49, optimum 2.2.0,
-#                gptqmodel 7.1.0 are what the H100 environment recorded (docs/LRQAT_REPAIR.md,
-#                docs/MODELS_QUANTIZATION.md, core/model_loader.py load shim). The other
+#                gptqmodel 7.1.0 are what the H100 environment recorded (see also the load
+#                shim in core/model_loader.py). The other
 #                pins are minor-level best guesses (see requirements.txt). Replace them
 #                with that environment's `conda env export` if you have one.
 #   sq_autogptq  auto-gptq 0.7.1, transformers 4.44.2, torch 2.2.2, numpy<2

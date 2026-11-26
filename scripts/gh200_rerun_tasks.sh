@@ -1,6 +1,6 @@
 #!/bin/bash
 # Task list for the single-environment rerun of the paper's results (tag gh200), in priority
-# order. Sourced by scripts/gh200_pool.sbatch and scripts/gh200_rerun_queue.sh.
+# order. Sourced by scripts/gh200_pool.sbatch.
 #   gh200_tasks   -> one line per task: KEY<TAB>EST_MIN<TAB>OUTPUT<TAB>COMMAND
 # EST_MIN is the expected run time on one GH200 (GH200 timings of the same scripts; a pool job
 # starts a task only if 1.4 x EST_MIN fits in its remaining time). OUTPUT is the result file

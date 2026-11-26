@@ -2,8 +2,8 @@
 # Create it with scripts/make_envs.sh, which installs this file under a constraints
 # file plus the GPTQ/AWQ backends listed at the bottom.
 #
-# [rec]   = version recorded for the H100 environment (sq_clean) (docs/LRQAT_REPAIR.md,
-#           docs/MODELS_QUANTIZATION.md, core/model_loader.py load shim)
+# [rec]   = version recorded for the H100 environment (sq_clean); see also the load shim
+#           in core/model_loader.py
 # [guess] = minor-level pin chosen to be compatible with the [rec] stack, NOT verified
 #           against that environment. Replace with its `conda env export` if available.
 

@@ -28,6 +28,3 @@ outputs/**/superseded/
 *.out
 *.err
 outputs/**/*_smoke*.json
-# anonymous package (scripts/make_anon_package.sh writes these next to the repo; ignored if inside)
-safequant_anon/
-safequant_anon.zip

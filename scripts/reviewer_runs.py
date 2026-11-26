@@ -115,7 +115,7 @@ def is_reviewer_file(path):
         - path (str or Path): File path
 
     Outputs:
-        - reviewer (bool): True for reviewer-run names (docs/REVIEWER_RUNS.md) and archives
+        - reviewer (bool): True for reviewer-run names and archives
     """
     return is_archived(path) or bool(_REVIEWER_RE.search(Path(path).name))
 

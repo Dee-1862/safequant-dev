@@ -137,7 +137,7 @@ def main():
     Outputs:
         - None
     """
-    print("# SafeQuant — Aggregated Results (paper values)\n")
+    print("# Q-SafeDiag — Aggregated Results (paper values)\n")
     print(f"Source: `{SOURCE}`. "
           "Regenerate with `python scripts/aggregate_results.py > PAPER_RESULTS.md` "
           "from the repo root after `git pull`. Cells shown as `--` have no result "

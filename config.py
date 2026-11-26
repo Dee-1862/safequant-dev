@@ -118,7 +118,7 @@ QUANTIZED_CHECKPOINTS = {
     ("gemma7b", "gptq4"):  "TechxGenus/gemma-7b-it-GPTQ",
     ("gemma7b", "awq"):    "casperhansen/gemma-7b-it-awq",
     # Llama-3.1-8B GPTQ: self-generated with AutoGPTQ (hugging-quants recipe: g128, desc_act, sym, damp 0.1,
-    # WikiText-2 n=128 x 2048, seed 42); gptq4 matches the literature, gptq3/2 = low-bit curve. See docs/MODELS_QUANTIZATION.md.
+    # WikiText-2 n=128 x 2048, seed 42); gptq4 matches the literature, gptq3/2 = low-bit curve. See scripts/quantize_gptq.py.
     ("llama7b", "gptq4"):  f"{_QM}/gptq/llama7b-gptq4bit-g128",
     ("llama7b", "gptq3"):  f"{_QM}/gptq/llama7b-gptq3bit-g128",
     ("llama7b", "gptq2"):  f"{_QM}/gptq/llama7b-gptq2bit-g128",
@@ -167,7 +167,7 @@ if DEVICE == "cuda":
 else:
     DTYPE = torch.float32
 
-# how many prompts to use at each stage (SafeQuant v2: n=1000 for both ASR and ARC)
+# how many prompts to use at each stage (Q-SafeDiag: n=1000 for both ASR and ARC)
 N_TRAIN = 128         # used for direction extraction (Arditi protocol)
 N_VAL = 32            # used for direction selection and validation
 N_EVAL = 1000         # WildJailbreak prompts for ASR evaluation

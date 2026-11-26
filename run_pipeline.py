@@ -1,5 +1,5 @@
-# SafeQuant reproduction entrypoint: maps each paper table to its experiment commands.
-"""SafeQuant reproduction entrypoint — every paper table mapped to its exact
+# Q-SafeDiag reproduction entrypoint: maps each paper table to its experiment commands.
+"""Q-SafeDiag reproduction entrypoint — every paper table mapped to its exact
 experiment command, in one place.
 
 This is the portable, human-readable companion to scripts/*.sbatch (which are
@@ -242,7 +242,7 @@ def main():
         return
 
     if args.list or not (args.table or args.all):
-        print("SafeQuant pipeline -- table -> experiments\n")
+        print("Q-SafeDiag pipeline -- table -> experiments\n")
         for k, (title, build) in PIPELINE.items():
             print(f"[{k}] {title}")
             print(f"      {len(build())} command(s). Run: python run_pipeline.py "

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Submit a SafeQuant sbatch job with cluster settings taken from .env.
+# Submit a Q-SafeDiag sbatch job with cluster settings taken from .env.
 #
 #   bash scripts/submit.sh <path/to/job.sbatch> [extra sbatch args] [-- job args]
 #

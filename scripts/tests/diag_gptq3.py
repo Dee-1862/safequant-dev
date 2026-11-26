@@ -55,7 +55,7 @@ def load_gptqmodel(path, bits, dtype):
     """
     from transformers import AutoModelForCausalLM, AutoTokenizer, GPTQConfig
     import optimum.gptq.quantizer as _oq  # same act_group_aware shim as core/model_loader.py
-    if not getattr(_oq.GPTQQuantizer, "_safequant_agaw_patch", False):
+    if not getattr(_oq.GPTQQuantizer, "_qsafediag_agaw_patch", False):
         _orig = _oq.GPTQQuantizer.__init__
 
         def _init(self, *a, **kw):
@@ -72,7 +72,7 @@ def load_gptqmodel(path, bits, dtype):
             kw["act_group_aware"] = False
             _orig(self, *a, **kw)
         _oq.GPTQQuantizer.__init__ = _init
-        _oq.GPTQQuantizer._safequant_agaw_patch = True
+        _oq.GPTQQuantizer._qsafediag_agaw_patch = True
     tok = AutoTokenizer.from_pretrained(str(path), cache_dir = HF_HOME)
     model = AutoModelForCausalLM.from_pretrained(
         str(path), quantization_config = GPTQConfig(bits = bits, use_exllama = False),

@@ -16,7 +16,7 @@ source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 # Output:  outputs/headline/headline_llama_gptq4_delta.json   (never overwrites)
 # Not used for the reported X1 numbers: those ran one condition per job
 # (experiments/headline/headline_piece.py, XSTest only) and were merged into
-# outputs/headline/headline_llama_gptq4_xstest.json (see docs/REVIEWER_RUNS.md).
+# outputs/headline/headline_llama_gptq4_xstest.json.
 #
 # Needs the self-generated checkpoint  ${QM_ROOT}/gptq/llama7b-gptq4bit-g128 .
 # If it is missing, build it first (sq_autogptq env, separate job):

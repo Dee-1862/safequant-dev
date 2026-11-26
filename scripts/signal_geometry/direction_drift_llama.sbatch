@@ -10,7 +10,7 @@
 #SBATCH --error=scripts/logs/f1_drift_llama_%j.err
 source "${SLURM_SUBMIT_DIR}/scripts/_env.sh"
 
-# Table 1 — refusal-direction cos-sim drift across quantizers (RESULTS.md).
+# Table 1 — refusal-direction cos-sim drift across quantizers.
 
 
 echo "=== direction drift multi-model/quant | $(date) ==="

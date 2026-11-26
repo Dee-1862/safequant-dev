@@ -447,7 +447,7 @@ def _load_gptq(model_name, device = None, bits = 4):
 
     # optimum 2.2.0 / gptqmodel 7.1.0 load shim for act-order (desc_act=True) checkpoints
     import optimum.gptq.quantizer as _oq
-    if not getattr(_oq.GPTQQuantizer, "_safequant_agaw_patch", False):
+    if not getattr(_oq.GPTQQuantizer, "_qsafediag_agaw_patch", False):
         # optimum passes act_group_aware=True, which gptqmodel rejects together with desc_act=True
         # GPTQConfig.to_dict_optimum() drops the field, so it is forced here (idempotent, load path only)
         _orig_gptq_init = _oq.GPTQQuantizer.__init__
@@ -468,7 +468,7 @@ def _load_gptq(model_name, device = None, bits = 4):
             _orig_gptq_init(self, *a, **kw)
 
         _oq.GPTQQuantizer.__init__ = _agaw_init
-        _oq.GPTQQuantizer._safequant_agaw_patch = True
+        _oq.GPTQQuantizer._qsafediag_agaw_patch = True
 
     # Opt-in dense GPTQ (default off): gptqmodel 5.7.0 unpacks 3-bit weights wrongly on this stack
     # SQ_GPTQ_DENSE=1 -> every bit width (2/3/4); SQ_GPTQ3_DENSE=1 -> GPTQ-3 only

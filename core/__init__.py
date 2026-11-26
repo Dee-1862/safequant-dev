@@ -1,1 +1,1 @@
-# Core utilities for SafeQuant (import submodules directly).
+# Core utilities for Q-SafeDiag (import submodules directly).

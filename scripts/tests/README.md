@@ -31,7 +31,7 @@ source scripts/_env.sh
 # If pytest is missing:  pip install pytest
 python -m pytest tests/ -v
 
-# Seed fingerprint from docs/SEEDS.md
+# Seed fingerprint
 python -c "
 from core.seeds import set_global_seed
 import numpy as np
@@ -89,5 +89,5 @@ ls -lt outputs/signal_geometry/ outputs/headline/ | head
 ## Overrides
 
 ```bash
-REPO_ROOT=/path/to/safequant sbatch scripts/tests/03_smoke_phi3_aqlm2.sbatch
+REPO_ROOT=/path/to/q-safediag sbatch scripts/tests/03_smoke_phi3_aqlm2.sbatch
 ```
