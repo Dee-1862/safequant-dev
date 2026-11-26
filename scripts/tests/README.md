@@ -27,7 +27,7 @@ SKIP_PHI=1 bash scripts/tests/submit_smoke.sh     # llama only
 cd "${REPO_ROOT:-$PWD}"
 source scripts/_env.sh
 
-# Unit tests (seed + anchors). Must be 14 passed.
+# Anchor tests (tests/test_anchors.py). All 4 should pass.
 # If pytest is missing:  pip install pytest
 python -m pytest tests/ -v
 
